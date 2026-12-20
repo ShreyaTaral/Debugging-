@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 
 const TIMING = {
-  totalMs: 3200, // CSS animations run 3s; unmount slightly after
+  blackHoldMs: 2000,   // pure black pause after surge, before title appears
+  animMs: 5000,        // must match the 5s in CSS transition animations
+  totalMs: 7200,       // hold + anim + 200ms buffer before unmount
 };
 
 export function LevelTransition({

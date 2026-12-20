@@ -268,30 +268,33 @@ body.calib .bulb .flash { opacity: .9; }
 .tt-scale {
   transform-box: fill-box;
   transform-origin: center;
-  animation: ttScale 3s cubic-bezier(.35, .05, .85, .4) both;
+  animation: ttScale 5s cubic-bezier(.35, .05, .85, .4) 2s both;
   will-change: transform;
 }
 @keyframes ttScale {
   0%   { transform: scale(0.46); }
-  30%  { transform: scale(0.58); }
-  50%  { transform: scale(0.86); }
-  68%  { transform: scale(1.55); }
-  82%  { transform: scale(3.6); }
-  93%  { transform: scale(8.5); }
+  24%  { transform: scale(0.56); }
+  44%  { transform: scale(0.80); }
+  60%  { transform: scale(1.25); }
+  74%  { transform: scale(2.20); }
+  86%  { transform: scale(4.60); }
+  94%  { transform: scale(8.60); }
   100% { transform: scale(15); }
 }
-.tt-veil  { animation: ttVeilFade 3s linear both; }
-.tt-cover { animation: ttCoverFade 3s linear both; }
-@keyframes ttVeilFade  { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes ttCoverFade { 0%, 74% { opacity: 1; } 90%, 100% { opacity: 0; } }
+
+.tt-veil  { animation: ttVeilFade 5s linear 2s both; }
+.tt-cover { animation: ttCoverFade 5s linear 2s both; }
+@keyframes ttVeilFade  { 0%, 84% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ttCoverFade { 0%, 72% { opacity: 1; } 88%, 100% { opacity: 0; } }
+
 .tt-visible {
   color: #efe3cc;
   filter: drop-shadow(0 0 14px rgba(239, 227, 204, .2));
-  animation: ttVisible 3s linear both, ttColor 3s linear both;
+  animation: ttVisible 5s linear 2s both, ttColor 5s linear 2s both;
 }
 @keyframes ttVisible {
-  0% { opacity: 0; } 5% { opacity: 1; } 9% { opacity: .12; } 13% { opacity: 1; }
-  18% { opacity: .25; } 22% { opacity: 1; } 80% { opacity: 1; } 91%, 100% { opacity: 0; }
+  0% { opacity: 0; } 4% { opacity: 1; } 8% { opacity: .12; } 12% { opacity: 1; }
+  17% { opacity: .25; } 22% { opacity: 1; } 84% { opacity: 1; } 94%, 100% { opacity: 0; }
 }
 @keyframes ttColor {
   0% { color: #efe3cc; } 36% { color: #f4e6cf; } 56% { color: #ff9d6e; }
