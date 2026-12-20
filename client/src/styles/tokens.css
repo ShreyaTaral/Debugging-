@@ -20,4 +20,9 @@
   --img-b: 0.58;
   --img-c: 1.12;
   --img-s: 1.2;
+
+  /* transition + lab palette */
+  --clay: #efe3cc;
+  --orange: #ff7a2f;
+  --dark-bg: #060404;
 }
