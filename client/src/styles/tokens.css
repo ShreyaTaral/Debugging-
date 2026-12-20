@@ -1,0 +1,23 @@
+:root {
+  /* surfaces */
+  --bg: #050405;
+  --panel-grad-a: rgba(18, 14, 14, .78);
+  --panel-grad-b: rgba(8, 7, 8, .72);
+
+  /* ink */
+  --text: #f4ead8;
+  --muted: rgba(244, 234, 216, .55);
+
+  /* signal */
+  --red: #ff5a4a;
+  --red-dim: rgba(255, 90, 74, .55);
+
+  /* type */
+  --font-wall: 'Permanent Marker', cursive;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* wall image filter */
+  --img-b: 0.58;
+  --img-c: 1.12;
+  --img-s: 1.2;
+}
