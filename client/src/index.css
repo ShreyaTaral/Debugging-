@@ -75,13 +75,13 @@ body.blackout .wall-image {
 @keyframes sidebarIn { to { transform: translateX(0); } }
 
 .panel.storm {
-  border-right-color: rgba(255, 90, 74, .95);
-  box-shadow: 0 0 70px rgba(255, 60, 50, .45), inset -1px 0 0 rgba(255, 255, 255, .1);
-  animation: panelStormPulse .22s infinite alternate;
+  border-right-color: rgba(255, 90, 74, .8);
+  box-shadow: 0 0 50px rgba(220, 55, 40, .28), inset -1px 0 0 rgba(255, 255, 255, .1);
+  animation: panelStormPulse .95s infinite alternate;
 }
 @keyframes panelStormPulse {
-  from { box-shadow: 0 0 26px rgba(255, 60, 50, .25), inset -1px 0 0 rgba(255, 255, 255, .06); }
-  to   { box-shadow: 0 0 70px rgba(255, 80, 60, .58), inset -1px 0 0 rgba(255, 255, 255, .12); }
+  from { box-shadow: 0 0 22px rgba(200, 45, 35, .15), inset -1px 0 0 rgba(255, 255, 255, .06); }
+  to   { box-shadow: 0 0 58px rgba(230, 70, 50, .38), inset -1px 0 0 rgba(255, 255, 255, .12); }
 }
 
 .sidebar-head { flex-shrink: 0; }
@@ -244,12 +244,11 @@ body.calib .bulb .flash { opacity: .9; }
   pointer-events: none;
   mix-blend-mode: screen;
   background:
-    radial-gradient(ellipse at 60% 38%,
-      rgba(255, 145, 60, .9) 0%,
-      rgba(255, 96, 50, .5) 38%,
-      rgba(255, 60, 30, 0) 75%);
+    radial-gradient(ellipse at 60% 42%,
+      rgba(195, 52, 26, .72) 0%,
+      rgba(125, 22, 14, .38) 45%,
+      rgba(40, 5, 5, 0) 78%);
   opacity: 0;
-  transition: opacity .05s linear;
   will-change: opacity;
 }
 

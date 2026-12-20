@@ -3,18 +3,35 @@ import { AlphabetWall } from '../components/AlphabetWall';
 
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 
+// Uneasy sequence: [targetOpacity, durationMs, easing]
+// Slow swells, sudden sags, brief flares, then die-out. ~2.1s total.
+const EERIE_SEQUENCE = [
+  [0.16, 320, 'ease-in-out'],   // slow swell
+  [0.25, 160, 'ease-in'],       // peak
+  [0.05, 180, 'ease-out'],      // sudden sag
+  [0.21, 280, 'ease-in-out'],   // slow rise
+  [0.09, 140, 'ease-in-out'],   // waver
+  [0.29, 110, 'ease-out'],      // brief flare
+  [0.03, 150, 'ease-in'],       // near-black
+  [0.22, 240, 'ease-in-out'],   // crawl back up
+  [0.31, 80,  'ease-out'],      // double blink ON
+  [0.04, 90,  'ease-in'],       // double blink OFF
+  [0.26, 110, 'ease-out'],      // ON again
+  [0.00, 240, 'ease-in-out'],   // die to dark
+];
+
+const SURGE_MS = EERIE_SEQUENCE.reduce((s, [, d]) => s + d, 0);
+
 export function JoinScreen({ onJoin }) {
   const wallRef = useRef(null);
   const surgeRef = useRef(null);
-  const flickerTimer = useRef(null);
-  const flickerRunning = useRef(false);
+  const runIdRef = useRef(0);
 
   const [step, setStep] = useState(0);
   const [username, setUsername] = useState('');
   const [collegeCode, setCollegeCode] = useState('');
   const [storming, setStorming] = useState(false);
   const [blackout, setBlackout] = useState(false);
-  const [surge, setSurge] = useState(false);
   const [status, setStatus] = useState('');
 
   useEffect(() => {
@@ -28,35 +45,40 @@ export function JoinScreen({ onJoin }) {
   }, [blackout]);
 
   useEffect(() => () => {
-    flickerRunning.current = false;
-    clearTimeout(flickerTimer.current);
+    runIdRef.current++; // cancel any in-flight sequence
   }, []);
 
-  const startWarmFlicker = (duration = 1150) => {
-    flickerRunning.current = true;
-    setSurge(true);
-    const endAt = performance.now() + duration;
+  // Slow eerie surge driven by CSS opacity transitions per step
+  const startWarmFlicker = async (durationScale = 1) => {
+    const el = surgeRef.current;
+    if (!el) return;
+    const myRun = ++runIdRef.current;
 
-    const tick = () => {
-      const el = surgeRef.current;
-      if (!flickerRunning.current || !el) return;
-      if (performance.now() >= endAt) {
-        el.style.opacity = '0';
-        return;
-      }
-      const op = Math.random() < 0.6
-        ? 0.5 + Math.random() * 0.5
-        : Math.random() * 0.22;
-      el.style.opacity = op.toFixed(2);
-      flickerTimer.current = setTimeout(tick, 40 + Math.random() * 140);
-    };
-    tick();
+    for (const [targetOp, baseDur, easing] of EERIE_SEQUENCE) {
+      if (runIdRef.current !== myRun) return;
+      // slight organic jitter so every run feels alive
+      const jitterOp = targetOp * (0.9 + Math.random() * 0.2);
+      const jitterDur = Math.round(baseDur * durationScale * (0.9 + Math.random() * 0.2));
+
+      el.style.transition = `opacity ${jitterDur}ms ${easing}`;
+      el.style.opacity = Math.min(0.36, jitterOp).toFixed(2);
+
+      await wait(jitterDur);
+    }
+
+    if (runIdRef.current === myRun) {
+      el.style.transition = 'opacity 180ms ease-in';
+      el.style.opacity = '0';
+    }
   };
 
-  const stopWarmFlicker = () => {
-    flickerRunning.current = false;
-    clearTimeout(flickerTimer.current);
-    if (surgeRef.current) surgeRef.current.style.opacity = '0';
+  const resetWarmSurge = () => {
+    runIdRef.current++;
+    const el = surgeRef.current;
+    if (el) {
+      el.style.transition = 'opacity 120ms ease-out';
+      el.style.opacity = '0';
+    }
   };
 
   const next = () => {
@@ -92,11 +114,11 @@ export function JoinScreen({ onJoin }) {
     await wait(260);
 
     setStatus('OPENING CHANNEL...');
-    wallRef.current?.startStorm(1150);
-    startWarmFlicker(1150);
-    await wait(1150);
+    wallRef.current?.startStorm(SURGE_MS);
+    const flickerPromise = startWarmFlicker();
+    await Promise.all([flickerPromise, wait(SURGE_MS)]);
 
-    stopWarmFlicker();
+    resetWarmSurge();
     wallRef.current?.clearAll();
     setBlackout(true);
     setStatus('...');
@@ -109,7 +131,7 @@ export function JoinScreen({ onJoin }) {
     <>
       <AlphabetWall ref={wallRef} />
       <div className="vignette" aria-hidden="true" />
-      {surge && <div ref={surgeRef} className="warm-surge" aria-hidden="true" />}
+      <div ref={surgeRef} className="warm-surge" aria-hidden="true" />
 
       <main className={`panel ${storming ? 'storm' : ''}`} aria-live="polite">
         <header className="sidebar-head">
