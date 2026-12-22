@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 
 const TIMING = {
-  blackHoldMs: 2000,   // pure black pause after surge, before title appears
-  animMs: 5000,        // must match the 5s in CSS transition animations
-  totalMs: 7200,       // hold + anim + 200ms buffer before unmount
+  blackHoldMs: 2000,
+  animMs: 4500,
+  totalMs: 6750,
 };
 
 export function LevelTransition({
@@ -28,6 +28,12 @@ export function LevelTransition({
       aria-hidden="true"
     >
       <defs>
+        <radialGradient id="transGlowGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#ff5a4a" stopOpacity=".26" />
+          <stop offset="60%" stopColor="#ff5a4a" stopOpacity=".08" />
+          <stop offset="100%" stopColor="#ff5a4a" stopOpacity="0" />
+        </radialGradient>
+
         <mask
           id="trans-hole"
           className="trans-mask"
@@ -35,22 +41,19 @@ export function LevelTransition({
           x="0" y="0" width="1200" height="800"
         >
           <rect x="0" y="0" width="1200" height="800" fill="#fff" />
-          <g transform="translate(600 400)">
-            <g className="tt-scale">
-              <text
-                className="tt-line1" x="0" y="-40"
-                textAnchor="middle" dominantBaseline="central" fill="#000"
-              >{levelLabel}</text>
-              <text
-                className="tt-line2" x="0" y="64"
-                textAnchor="middle" dominantBaseline="central" fill="#000"
-              >{levelName}</text>
-            </g>
+          <g className="tt-scale">
+            <text
+              className="tt-line1" x="600" y="360"
+              textAnchor="middle" dominantBaseline="central" fill="#000"
+            >{levelLabel}</text>
+            <text
+              className="tt-line2" x="600" y="460"
+              textAnchor="middle" dominantBaseline="central" fill="#000"
+            >{levelName}</text>
           </g>
         </mask>
       </defs>
 
-      {/* 1. black veil with letter-shaped hole */}
       <rect
         className="tt-veil"
         x="0" y="0" width="1200" height="800"
@@ -58,26 +61,27 @@ export function LevelTransition({
         mask="url(#trans-hole)"
       />
 
-      {/* 2. cover hides the hole until zoom-through */}
       <rect
         className="tt-cover"
         x="0" y="0" width="1200" height="800"
         fill="#050404"
       />
 
-      {/* 3. visible coral text that scales and fades out */}
-      <g transform="translate(600 400)">
-        <g className="tt-scale">
-          <g className="tt-visible">
-            <text
-              className="tt-line1" x="0" y="-40"
-              textAnchor="middle" dominantBaseline="central" fill="currentColor"
-            >{levelLabel}</text>
-            <text
-              className="tt-line2" x="0" y="64"
-              textAnchor="middle" dominantBaseline="central" fill="currentColor"
-            >{levelName}</text>
-          </g>
+      <g className="tt-scale">
+        <ellipse
+          className="tt-glow"
+          cx="600" cy="410" rx="560" ry="260"
+          fill="url(#transGlowGrad)"
+        />
+        <g className="tt-visible">
+          <text
+            className="tt-line1" x="600" y="360"
+            textAnchor="middle" dominantBaseline="central" fill="currentColor"
+          >{levelLabel}</text>
+          <text
+            className="tt-line2" x="600" y="460"
+            textAnchor="middle" dominantBaseline="central" fill="currentColor"
+          >{levelName}</text>
         </g>
       </g>
     </svg>
