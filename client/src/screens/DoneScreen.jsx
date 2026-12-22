@@ -1,8 +1,4 @@
-export function DoneScreen({ participant, result, onRestart }) {
-  const showDev =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).has('dev');
-
+export function DoneScreen({ participant, onRestart }) {
   return (
     <div className="lab-screen">
       <section className="lab-card">
@@ -20,18 +16,9 @@ export function DoneScreen({ participant, result, onRestart }) {
           All responses recorded. Await further instructions from Hawkins Lab.
         </p>
 
-        {showDev && result && (
-          <pre className="dev-box">
-{`DEV CHECK
-correct: ${result.correct} / ${result.total}
-score:   ${result.score}
-answers: ${JSON.stringify(result.answers, null, 2)}`}
-          </pre>
-        )}
-
         <footer className="lab-foot">
           <span className="lab-status">Channel Closed</span>
-          <button className="btn" onClick={onRestart}>Restart Demo</button>
+          <button className="btn" onClick={onRestart}>Leave</button>
         </footer>
       </section>
     </div>

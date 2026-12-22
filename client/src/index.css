@@ -674,3 +674,12 @@ body.calib .bulb .flash { opacity: .9; }
   .wall, .panel, .q-card { animation-duration: .01s; animation-delay: 0s; }
   .panel.storm, .timer.crit .timer-value { animation: none; }
 }
+
+.form-error {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .06em;
+  line-height: 1.5;
+  color: #ff9b8a;
+  margin-top: 12px;
+}

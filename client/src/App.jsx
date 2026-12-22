@@ -3,72 +3,106 @@ import { JoinScreen } from './screens/JoinScreen';
 import { LevelTransition } from './screens/LevelTransition';
 import { QuizScreen } from './screens/QuizScreen';
 import { DoneScreen } from './screens/DoneScreen';
-import { DEMO_QUESTIONS } from './data/demoQuestions';
+import { apiBegin, apiState, apiSubmit, clearToken, getToken, setToken } from './api/client';
 
 export default function App() {
-  const [screen, setScreen] = useState('join');
-  const [participant, setParticipant] = useState(null);
-  const [result, setResult] = useState(null);
+  const [booting, setBooting] = useState(true);
+  const [state, setState] = useState(null);
 
   useEffect(() => {
     document.fonts?.load('700 100px "Cinzel Decorative"').catch(() => {});
   }, []);
 
-  const handleJoin = (p) => {
-    setParticipant(p);
-    setScreen('transition');
+  // Boot: if a token exists in localStorage, ask the server where we are.
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      if (!getToken()) { if (!cancelled) setBooting(false); return; }
+
+      for (let attempt = 0; attempt < 4 && !cancelled; attempt++) {
+        try {
+          const s = await apiState();
+          if (!cancelled) { setState(s); setBooting(false); }
+          return;
+        } catch (err) {
+          if (err.code === 401) { clearToken(); break; }
+          await new Promise(r => setTimeout(r, 600));
+        }
+      }
+      if (!cancelled) setBooting(false);
+    })();
+
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleJoin = (result) => {
+    setToken(result.token);
+    setState(result.state);
   };
 
-  const handleComplete = (answers) => {
-    const correct = answers.reduce(
-      (acc, a, i) =>
-        acc + (a.selected === DEMO_QUESTIONS[i].correctIndex ? 1 : 0),
-      0
-    );
-    const computed = {
-      answers,
-      correct,
-      total: DEMO_QUESTIONS.length,
-      score: correct * 10,
-    };
-    console.log('QUIZ_COMPLETE', { participant, ...computed });
-    setResult(computed);
-    setScreen('done');
+  // After the zoom-through finishes → start Q1's clock on the server.
+  const handleTransitionDone = async () => {
+    let delay = 500;
+    while (true) {
+      try {
+        const s = await apiBegin();
+        setState(s);
+        return;
+      } catch (err) {
+        if (err.code === 401) { clearToken(); setState(null); return; }
+        await new Promise(r => setTimeout(r, delay));
+        delay = Math.min(delay * 1.5, 3000);
+      }
+    }
   };
 
-  const restart = () => {
-    setParticipant(null);
-    setResult(null);
-    setScreen('join');
+  const handleSubmit = async (questionId, value) => {
+    try {
+      const s = await apiSubmit(questionId, value);
+      setState(s);
+    } catch (err) {
+      if (err.code === 401) {
+        clearToken();
+        setState(null);
+      }
+      throw err; // QuizScreen unlocks on error
+    }
   };
+
+  const handleLeave = () => {
+    clearToken();
+    setState(null);
+  };
+
+  if (booting) return null;
+
+  if (!state) return <JoinScreen onJoin={handleJoin} />;
+
+  const showQuiz = state.screen === 'ready' || state.screen === 'quiz';
+  const showTransition = state.screen === 'ready';
+  const showDone = state.screen === 'submitted';
 
   return (
     <>
-      {screen === 'join' && <JoinScreen onJoin={handleJoin} />}
-
-      {(screen === 'transition' || screen === 'quiz') && (
+      {showQuiz && (
         <QuizScreen
-          questions={DEMO_QUESTIONS}
-          timeLimitSec={30}
-          active={screen === 'quiz'}
-          onComplete={handleComplete}
+          state={state}
+          active={state.screen === 'quiz'}
+          onSubmit={handleSubmit}
         />
       )}
 
-      {screen === 'transition' && (
+      {showTransition && (
         <LevelTransition
-          levelLabel="LEVEL 1"
-          levelName="HAWKINS LAB"
-          onDone={() => setScreen('quiz')}
+          levelLabel={state.levelLabel}
+          levelName={state.levelName}
+          onDone={handleTransitionDone}
         />
       )}
 
-      {screen === 'done' && (
-        <DoneScreen
-          participant={participant}
-          result={result}
-          onRestart={restart}
-        />
+      {showDone && (
+        <DoneScreen participant={state.participant} onRestart={handleLeave} />
       )}
     </>
   );

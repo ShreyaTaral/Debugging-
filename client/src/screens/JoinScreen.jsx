@@ -1,23 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlphabetWall } from '../components/AlphabetWall';
+import { apiJoin, setToken } from '../api/client';
 
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 
-// Uneasy sequence: [targetOpacity, durationMs, easing]
-// Slow swells, sudden sags, brief flares, then die-out. ~2.1s total.
+// Slow eerie surge sequence: [targetOpacity, durationMs, easing]
 const EERIE_SEQUENCE = [
-  [0.16, 320, 'ease-in-out'],   // slow swell
-  [0.25, 160, 'ease-in'],       // peak
-  [0.05, 180, 'ease-out'],      // sudden sag
-  [0.21, 280, 'ease-in-out'],   // slow rise
-  [0.09, 140, 'ease-in-out'],   // waver
-  [0.29, 110, 'ease-out'],      // brief flare
-  [0.03, 150, 'ease-in'],       // near-black
-  [0.22, 240, 'ease-in-out'],   // crawl back up
-  [0.31, 80,  'ease-out'],      // double blink ON
-  [0.04, 90,  'ease-in'],       // double blink OFF
-  [0.26, 110, 'ease-out'],      // ON again
-  [0.00, 240, 'ease-in-out'],   // die to dark
+  [0.16, 320, 'ease-in-out'],
+  [0.25, 160, 'ease-in'],
+  [0.05, 180, 'ease-out'],
+  [0.21, 280, 'ease-in-out'],
+  [0.09, 140, 'ease-in-out'],
+  [0.29, 110, 'ease-out'],
+  [0.03, 150, 'ease-in'],
+  [0.22, 240, 'ease-in-out'],
+  [0.31, 80,  'ease-out'],
+  [0.04, 90,  'ease-in'],
+  [0.26, 110, 'ease-out'],
+  [0.00, 240, 'ease-in-out'],
 ];
 
 const SURGE_MS = EERIE_SEQUENCE.reduce((s, [, d]) => s + d, 0);
@@ -33,6 +33,7 @@ export function JoinScreen({ onJoin }) {
   const [storming, setStorming] = useState(false);
   const [blackout, setBlackout] = useState(false);
   const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const t = setTimeout(() => wallRef.current?.flashWord('HAWKINS'), 1400);
@@ -44,11 +45,8 @@ export function JoinScreen({ onJoin }) {
     return () => document.body.classList.remove('blackout');
   }, [blackout]);
 
-  useEffect(() => () => {
-    runIdRef.current++; // cancel any in-flight sequence
-  }, []);
+  useEffect(() => () => { runIdRef.current++; }, []);
 
-  // Slow eerie surge driven by CSS opacity transitions per step
   const startWarmFlicker = async (durationScale = 1) => {
     const el = surgeRef.current;
     if (!el) return;
@@ -56,13 +54,10 @@ export function JoinScreen({ onJoin }) {
 
     for (const [targetOp, baseDur, easing] of EERIE_SEQUENCE) {
       if (runIdRef.current !== myRun) return;
-      // slight organic jitter so every run feels alive
       const jitterOp = targetOp * (0.9 + Math.random() * 0.2);
       const jitterDur = Math.round(baseDur * durationScale * (0.9 + Math.random() * 0.2));
-
       el.style.transition = `opacity ${jitterDur}ms ${easing}`;
       el.style.opacity = Math.min(0.36, jitterOp).toFixed(2);
-
       await wait(jitterDur);
     }
 
@@ -82,6 +77,7 @@ export function JoinScreen({ onJoin }) {
   };
 
   const next = () => {
+    setError('');
     if (step === 0) {
       const v = username.trim();
       if (!v) return;
@@ -96,6 +92,7 @@ export function JoinScreen({ onJoin }) {
   };
 
   const back = () => {
+    setError('');
     if (step === 1) setStep(0);
     else if (step === 2) setStep(1);
   };
@@ -110,9 +107,28 @@ export function JoinScreen({ onJoin }) {
   const submit = async () => {
     if (storming) return;
     setStorming(true);
+    setError('');
     setStatus('CONNECTING...');
-    await wait(260);
 
+    // 1) Ask the server FIRST — a duplicate name should fail before any animation
+    let result;
+    try {
+      result = await apiJoin(username.trim(), collegeCode.trim());
+    } catch (err) {
+      setStorming(false);
+      setStatus('');
+      if (err.code === 409) setError('That name is already taken. Pick a different name.');
+      else if (err.error === 'invalid_username') setError('Name looks invalid.');
+      else if (err.error === 'invalid_college_code') setError('College code looks invalid.');
+      else setError('Cannot reach Hawkins Lab. Is the server running?');
+      return;
+    }
+
+    // 2) Save the token immediately — if the tab closes mid-animation,
+    //    refreshing resumes instead of hitting "duplicate username".
+    setToken(result.token);
+
+    // 3) Play the surge + storm, then hand off to App
     setStatus('OPENING CHANNEL...');
     wallRef.current?.startStorm(SURGE_MS);
     const flickerPromise = startWarmFlicker();
@@ -124,7 +140,7 @@ export function JoinScreen({ onJoin }) {
     setStatus('...');
     await wait(240);
 
-    onJoin?.({ username, collegeCode });
+    onJoin(result);
   };
 
   return (
@@ -202,6 +218,7 @@ export function JoinScreen({ onJoin }) {
                 </button>
                 <button className="link-btn" onClick={back} disabled={storming}>Edit</button>
               </div>
+              {error && <p className="form-error">{error}</p>}
             </>
           )}
         </section>

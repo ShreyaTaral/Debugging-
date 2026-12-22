@@ -1,28 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function useQuestionTimer(deadline, onExpire) {
-  const [remainingMs, setRemainingMs] = useState(() =>
-    deadline ? Math.max(0, deadline - Date.now()) : 0
-  );
+/**
+ * Countdown hook.
+ * - `deadline` — absolute epoch ms (or null when no timer).
+ * - `onExpire` — called once when the countdown hits 0.
+ * - `serverRemainingMs` — optional hint from the server. When present, we
+ *   build a local deadline from "now + server remaining", so a wrong
+ *   client clock can't shift the countdown. The server still enforces
+ *   the real deadline on submit.
+ */
+export function useQuestionTimer(deadline, onExpire, serverRemainingMs = null) {
+  const [, force] = useState(0);
   const expiredRef = useRef(false);
   const onExpireRef = useRef(onExpire);
   onExpireRef.current = onExpire;
 
+  const localDeadlineRef = useRef(null);
+  const lastDeadlineRef = useRef(null);
+
+  if (deadline !== lastDeadlineRef.current) {
+    lastDeadlineRef.current = deadline;
+    localDeadlineRef.current = deadline
+      ? Date.now() + (serverRemainingMs != null
+          ? serverRemainingMs
+          : Math.max(0, deadline - Date.now()))
+      : null;
+    expiredRef.current = false;
+  }
+
   useEffect(() => {
-    if (!deadline) return;
+    if (!localDeadlineRef.current) return;
     expiredRef.current = false;
 
     const tick = () => {
-      const rem = deadline - Date.now();
-      if (rem <= 0) {
-        setRemainingMs(0);
-        if (!expiredRef.current) {
-          expiredRef.current = true;
-          onExpireRef.current?.();
-        }
-      } else {
-        setRemainingMs(rem);
+      const rem = localDeadlineRef.current - Date.now();
+      if (rem <= 0 && !expiredRef.current) {
+        expiredRef.current = true;
+        onExpireRef.current?.();
       }
+      force(n => n + 1);
     };
 
     tick();
@@ -30,5 +46,7 @@ export function useQuestionTimer(deadline, onExpire) {
     return () => clearInterval(id);
   }, [deadline]);
 
-  return remainingMs;
+  return localDeadlineRef.current
+    ? Math.max(0, localDeadlineRef.current - Date.now())
+    : 0;
 }
