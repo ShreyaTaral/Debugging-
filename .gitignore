@@ -10,3 +10,6 @@ server/data/submissions.json
 server/data/scores.json
 server/data/participants.json
 server/data/participants.json.tmp
+
+server/data/results.json
+server/data/results.json.tmp

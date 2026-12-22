@@ -4,12 +4,15 @@ import adminRoutes from './src/routes/admin.js';
 import { loadStore } from './src/store.js';
 import { loadQuestions } from './src/questions.js';
 
+import { loadResults } from './src/results.js';
+
 const PORT = parseInt(process.env.PORT || '5001', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 
 // Load data files into memory at startup
 loadQuestions();
 loadStore();
+loadResults();
 
 const app = express();
 app.use(express.json({ limit: '100kb' }));

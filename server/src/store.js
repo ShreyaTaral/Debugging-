@@ -77,3 +77,7 @@ export function resetStore() {
   persist();
   console.log('[hawkins] store reset');
 }
+
+export function getParticipantById(id) {
+  return participants.get(id) || null;
+}

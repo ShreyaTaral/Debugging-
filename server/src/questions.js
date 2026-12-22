@@ -30,3 +30,17 @@ export function toPublicQuestion(q) {
   const { correctIndex, referenceFix, ...pub } = q;
   return pub;
 }
+
+export function findQuestionById(id) {
+  for (const arr of questionsByLevel.values()) {
+    const q = arr.find(x => x.id === id);
+    if (q) return q;
+  }
+  return null;
+}
+
+export function getAllQuestionsFlat() {
+  const all = [];
+  for (const arr of questionsByLevel.values()) all.push(...arr);
+  return all;
+}
