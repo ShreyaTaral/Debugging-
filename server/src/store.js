@@ -1,0 +1,79 @@
+import { readFileSync, writeFileSync, renameSync, existsSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const DATA_DIR = join(__dirname, '..', 'data');
+const PARTICIPANTS_PATH = join(DATA_DIR, 'participants.json');
+const PARTICIPANTS_TMP = join(DATA_DIR, 'participants.json.tmp');
+
+let participants = new Map(); // participantId → record
+let tokenMap = new Map();     // token → participantId
+
+export function loadStore() {
+  if (!existsSync(PARTICIPANTS_PATH)) {
+    participants = new Map();
+    tokenMap = new Map();
+    console.log('[hawkins] no participants file yet — starting fresh');
+    return;
+  }
+  try {
+    const raw = readFileSync(PARTICIPANTS_PATH, 'utf-8');
+    const obj = JSON.parse(raw);
+    participants = new Map();
+    tokenMap = new Map();
+    for (const [id, record] of Object.entries(obj)) {
+      participants.set(id, record);
+      if (record.token) tokenMap.set(record.token, id);
+    }
+    console.log(`[hawkins] loaded ${participants.size} participant(s) from disk`);
+  } catch (err) {
+    console.error('[hawkins] failed to load participants:', err.message);
+    console.warn('[hawkins] starting empty — participants.json may be corrupt');
+    participants = new Map();
+    tokenMap = new Map();
+  }
+}
+
+function persist() {
+  // Atomic write: write tmp file, then rename → either old or new, never partial
+  const obj = Object.fromEntries(participants.entries());
+  const json = JSON.stringify(obj, null, 2);
+  try {
+    writeFileSync(PARTICIPANTS_TMP, json, 'utf-8');
+    renameSync(PARTICIPANTS_TMP, PARTICIPANTS_PATH);
+  } catch (err) {
+    console.error('[hawkins] failed to persist participants:', err.message);
+  }
+}
+
+export function getParticipantByToken(token) {
+  const id = tokenMap.get(token);
+  return id ? participants.get(id) : null;
+}
+
+export function saveParticipant(record) {
+  participants.set(record.participantId, record);
+  if (record.token) tokenMap.set(record.token, record.participantId);
+  persist();
+}
+
+export function findParticipantByUsername(username) {
+  const lower = username.toLowerCase();
+  for (const p of participants.values()) {
+    if (p.username.toLowerCase() === lower) return p;
+  }
+  return null;
+}
+
+export function listAllParticipants() {
+  return Array.from(participants.values());
+}
+
+export function resetStore() {
+  participants = new Map();
+  tokenMap = new Map();
+  persist();
+  console.log('[hawkins] store reset');
+}

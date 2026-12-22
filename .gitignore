@@ -8,3 +8,5 @@ Thumbs.db
 server/data/participants.json
 server/data/submissions.json
 server/data/scores.json
+server/data/participants.json
+server/data/participants.json.tmp

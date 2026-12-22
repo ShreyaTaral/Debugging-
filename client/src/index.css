@@ -287,7 +287,7 @@ body.calib .bulb .flash { opacity: .9; }
 }
 @keyframes ttScale {
   from { transform: scale(0.45); }
-  to   { transform: scale(7.5); }
+  to   { transform: scale(9); }
 }
 
 .tt-veil  { animation: ttVeilFade 6.5s linear 1s both; }
