@@ -1,102 +1,70 @@
 [
+  { "id": "L1-HTML-01", "level": 1, "type": "mcq", "language": "HTML", "prompt": "Which tag correctly closes the paragraph?", "code": "<p>Hello world", "options": ["</p>", "</par>", "<p/>", "</P>"], "correctIndex": 0, "timeLimitSec": 30, "points": 10 },
+  { "id": "L1-HTML-02", "level": 1, "type": "mcq", "language": "HTML", "prompt": "Which attribute makes an image usable for screen readers?", "code": "<img src=\"demo.jpg\">", "options": ["title", "desc", "alt", "aria-label=\"img\""], "correctIndex": 2, "timeLimitSec": 30, "points": 10 },
+  { "id": "L1-HTML-03", "level": 1, "type": "mcq", "language": "HTML", "prompt": "Which line correctly links an external stylesheet?", "code": "<head>\n  <!-- ??? -->\n</head>", "options": ["<link rel=\"stylesheet\" href=\"style.css\">", "<style src=\"style.css\"></style>", "<css href=\"style.css\">", "<link src=\"style.css\">"], "correctIndex": 0, "timeLimitSec": 30, "points": 10 },
+  { "id": "L1-PY-01", "level": 1, "type": "mcq", "language": "Python", "prompt": "The function should return the sum of a and b. Where is the bug?", "code": "1  def add(a, b):\n2      return a - b", "options": ["Line 1 — bad parameter list", "Line 2 — wrong operator", "Line 2 — return should be print", "No bug"], "correctIndex": 1, "timeLimitSec": 30, "points": 10 },
+  { "id": "L1-PY-02", "level": 1, "type": "mcq", "language": "Python", "prompt": "Which iteration crashes this loop?", "code": "nums = [1, 2, 3]\nfor i in range(len(nums)):\n    print(nums[i + 1])", "options": ["First iteration (i = 0)", "Second iteration (i = 1)", "Last iteration (i = 2)", "It never crashes"], "correctIndex": 2, "timeLimitSec": 30, "points": 10 },
+  { "id": "L1-PY-03", "level": 1, "type": "mcq", "language": "Python", "prompt": "Why is this a bug?", "code": "def append_item(x, items=[]):\n    items.append(x)\n    return items", "options": ["Lists cannot be default arguments", "x must be a list", "The default list is shared across all calls", "return must be outside the function"], "correctIndex": 2, "timeLimitSec": 30, "points": 10 },
+  { "id": "L1-PY-04", "level": 1, "type": "mcq", "language": "Python", "prompt": "Find the syntax error.", "code": "def is_even(n):\n    if n % 2 = 0:\n        return True\n    return False", "options": ["% should be /", "= should be ==", "return True is unreachable", "No error"], "correctIndex": 1, "timeLimitSec": 30, "points": 10 },
+  { "id": "L1-JAVA-01", "level": 1, "type": "mcq", "language": "Java", "prompt": "What goes wrong in this loop?", "code": "int[] arr = {1, 2, 3};\nfor (int i = 0; i <= arr.length; i++) {\n    System.out.println(arr[i]);\n}", "options": ["i should start at 1", "i <= arr.length reads past the last element", "println cannot print ints", "No bug"], "correctIndex": 1, "timeLimitSec": 30, "points": 10 },
+  { "id": "L1-JAVA-02", "level": 1, "type": "mcq", "language": "Java", "prompt": "What happens when this runs?", "code": "String s = null;\nSystem.out.println(s.length());", "options": ["Prints 0", "Prints null", "Throws NullPointerException", "Compile error"], "correctIndex": 2, "timeLimitSec": 30, "points": 10 },
+  { "id": "L1-JAVA-03", "level": 1, "type": "mcq", "language": "Java", "prompt": "What is the value of result?", "code": "int a = 5, b = 2;\ndouble result = a / b;", "options": ["2.5", "2.0", "3.0", "Compile error"], "correctIndex": 1, "timeLimitSec": 30, "points": 10 },
+
   {
-    "id": "L1-HTML-01", "level": 1, "type": "mcq", "language": "HTML",
-    "prompt": "Which tag correctly closes the paragraph?",
-    "code": "<p>Hello world",
-    "options": ["</p>", "</par>", "<p/>", "</P>"],
-    "correctIndex": 0, "timeLimitSec": 30, "points": 10
+    "id": "L2-PY-01", "level": 2, "type": "shortcode", "language": "Python",
+    "prompt": "The function should return the sum of a and b. Fix line 2.",
+    "buggyCode": "def add(a, b):\n    return a - b",
+    "errorLine": 2,
+    "referenceFix": "    return a + b",
+    "timeLimitSec": 180, "points": 20
   },
   {
-    "id": "L1-HTML-02", "level": 1, "type": "mcq", "language": "HTML",
-    "prompt": "Which attribute makes an image usable for screen readers?",
-    "code": "<img src=\"demo.jpg\">",
-    "options": ["title", "desc", "alt", "aria-label=\"img\""],
-    "correctIndex": 2, "timeLimitSec": 30, "points": 10
+    "id": "L2-PY-02", "level": 2, "type": "shortcode", "language": "Python",
+    "prompt": "The loop should print every element once. Fix the range on line 2.",
+    "buggyCode": "nums = [1, 2, 3]\nfor i in range(len(nums) + 1):\n    print(nums[i])",
+    "errorLine": 2,
+    "referenceFix": "for i in range(len(nums)):",
+    "timeLimitSec": 180, "points": 20
   },
   {
-    "id": "L1-HTML-03", "level": 1, "type": "mcq", "language": "HTML",
-    "prompt": "Which line correctly links an external stylesheet?",
-    "code": "<head>\n  <!-- ??? -->\n</head>",
-    "options": [
-      "<link rel=\"stylesheet\" href=\"style.css\">",
-      "<style src=\"style.css\"></style>",
-      "<css href=\"style.css\">",
-      "<link src=\"style.css\">"
-    ],
-    "correctIndex": 0, "timeLimitSec": 30, "points": 10
+    "id": "L2-PY-03", "level": 2, "type": "shortcode", "language": "Python",
+    "prompt": "Find the syntax error and fix line 2.",
+    "buggyCode": "def is_even(n):\n    if n % 2 = 0:\n        return True\n    return False",
+    "errorLine": 2,
+    "referenceFix": "    if n % 2 == 0:",
+    "timeLimitSec": 180, "points": 20
   },
   {
-    "id": "L1-PY-01", "level": 1, "type": "mcq", "language": "Python",
-    "prompt": "The function should return the sum of a and b. Where is the bug?",
-    "code": "1  def add(a, b):\n2      return a - b",
-    "options": [
-      "Line 1 — bad parameter list",
-      "Line 2 — wrong operator",
-      "Line 2 — return should be print",
-      "No bug"
-    ],
-    "correctIndex": 1, "timeLimitSec": 30, "points": 10
+    "id": "L2-JAVA-01", "level": 2, "type": "shortcode", "language": "Java",
+    "prompt": "This loop reads past the last element. Fix line 2.",
+    "buggyCode": "int[] arr = {1, 2, 3};\nfor (int i = 0; i <= arr.length; i++) {\n    System.out.println(arr[i]);\n}",
+    "errorLine": 2,
+    "referenceFix": "for (int i = 0; i < arr.length; i++) {",
+    "timeLimitSec": 180, "points": 20
   },
   {
-    "id": "L1-PY-02", "level": 1, "type": "mcq", "language": "Python",
-    "prompt": "Which iteration crashes this loop?",
-    "code": "nums = [1, 2, 3]\nfor i in range(len(nums)):\n    print(nums[i + 1])",
-    "options": [
-      "First iteration (i = 0)",
-      "Second iteration (i = 1)",
-      "Last iteration (i = 2)",
-      "It never crashes"
-    ],
-    "correctIndex": 2, "timeLimitSec": 30, "points": 10
+    "id": "L2-JAVA-02", "level": 2, "type": "shortcode", "language": "Java",
+    "prompt": "This crashes with NullPointerException. Fix line 2 so it prints 0 when name is null.",
+    "buggyCode": "String name = null;\nSystem.out.println(name.length());",
+    "errorLine": 2,
+    "referenceFix": "System.out.println(name == null ? 0 : name.length());",
+    "timeLimitSec": 180, "points": 20
+  },
+
+  {
+    "id": "L3-JAVA-01", "level": 3, "type": "longcode", "language": "Java",
+    "prompt": "Fix the off-by-one error so sumArray(nums) prints 10.",
+    "buggyCode": "public class Main {\n    public static int sumArray(int[] arr) {\n        int sum = 0;\n        for (int i = 0; i <= arr.length; i++) {\n            sum += arr[i];\n        }\n        return sum;\n    }\n    public static void main(String[] args) {\n        int[] nums = {1, 2, 3, 4};\n        System.out.println(sumArray(nums));\n    }\n}",
+    "errorLine": 4,
+    "referenceFix": "for (int i = 0; i < arr.length; i++) {",
+    "timeLimitSec": 600, "points": 50
   },
   {
-    "id": "L1-PY-03", "level": 1, "type": "mcq", "language": "Python",
-    "prompt": "Why is this a bug?",
-    "code": "def append_item(x, items=[]):\n    items.append(x)\n    return items",
-    "options": [
-      "Lists cannot be default arguments",
-      "x must be a list",
-      "The default list is shared across all calls",
-      "return must be outside the function"
-    ],
-    "correctIndex": 2, "timeLimitSec": 30, "points": 10
-  },
-  {
-    "id": "L1-PY-04", "level": 1, "type": "mcq", "language": "Python",
-    "prompt": "Find the syntax error.",
-    "code": "def is_even(n):\n    if n % 2 = 0:\n        return True\n    return False",
-    "options": [
-      "% should be /",
-      "= should be ==",
-      "return True is unreachable",
-      "No error"
-    ],
-    "correctIndex": 1, "timeLimitSec": 30, "points": 10
-  },
-  {
-    "id": "L1-JAVA-01", "level": 1, "type": "mcq", "language": "Java",
-    "prompt": "What goes wrong in this loop?",
-    "code": "int[] arr = {1, 2, 3};\nfor (int i = 0; i <= arr.length; i++) {\n    System.out.println(arr[i]);\n}",
-    "options": [
-      "i should start at 1",
-      "i <= arr.length reads past the last element",
-      "println cannot print ints",
-      "No bug"
-    ],
-    "correctIndex": 1, "timeLimitSec": 30, "points": 10
-  },
-  {
-    "id": "L1-JAVA-02", "level": 1, "type": "mcq", "language": "Java",
-    "prompt": "What happens when this runs?",
-    "code": "String s = null;\nSystem.out.println(s.length());",
-    "options": ["Prints 0", "Prints null", "Throws NullPointerException", "Compile error"],
-    "correctIndex": 2, "timeLimitSec": 30, "points": 10
-  },
-  {
-    "id": "L1-JAVA-03", "level": 1, "type": "mcq", "language": "Java",
-    "prompt": "What is the value of result?",
-    "code": "int a = 5, b = 2;\ndouble result = a / b;",
-    "options": ["2.5", "2.0", "3.0", "Compile error"],
-    "correctIndex": 1, "timeLimitSec": 30, "points": 10
+    "id": "L3-C-01", "level": 3, "type": "longcode", "language": "C",
+    "prompt": "Fix the loop bounds so the program sums all five elements and prints 15.",
+    "buggyCode": "#include <stdio.h>\nint main() {\n    int arr[5] = {1, 2, 3, 4, 5};\n    int sum = 0;\n    for (int i = 1; i <= 5; i++) {\n        sum += arr[i];\n    }\n    printf(\"%d\\n\", sum);\n    return 0;\n}",
+    "errorLine": 5,
+    "referenceFix": "for (int i = 0; i < 5; i++) {",
+    "timeLimitSec": 600, "points": 50
   }
 ]

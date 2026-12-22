@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { TimerHud } from '../components/TimerHud';
 import { McqCard } from '../components/McqCard';
+import { ShortCodeCard } from '../components/ShortCodeCard';
+import { LongCodeCard } from '../components/LongCodeCard';
 import { useQuestionTimer } from '../hooks/useQuestionTimer';
+
+function initialSelectedFor(question) {
+  if (!question) return null;
+  if (question.type === 'longcode') return question.buggyCode || '';
+  if (question.type === 'shortcode') return '';
+  return null;
+}
 
 export function QuizScreen({ state, active, onSubmit }) {
   const {
@@ -15,21 +24,27 @@ export function QuizScreen({ state, active, onSubmit }) {
     levelName,
   } = state;
 
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(() => initialSelectedFor(question));
   const [busy, setBusy] = useState(false);
-  const selectedRef = useRef(null);
+  const selectedRef = useRef(initialSelectedFor(question));
   const lockedRef = useRef(false);
-  const lastQidRef = useRef(null);
+  const lastQidRef = useRef(question?.id ?? null);
 
-  // New question from the server → reset selection synchronously (no flash)
   const qid = question?.id ?? null;
   if (qid !== lastQidRef.current) {
     lastQidRef.current = qid;
-    selectedRef.current = null;
+    const init = initialSelectedFor(question);
+    selectedRef.current = init;
     lockedRef.current = false;
-    if (selected !== null) setSelected(null);
-    if (busy) setBusy(false);
+    setSelected(init);
+    setBusy(false);
   }
+
+  const canLock = (() => {
+    if (!question) return false;
+    if (question.type === 'mcq') return selectedRef.current !== null;
+    return typeof selectedRef.current === 'string' && selectedRef.current.trim().length > 0;
+  })();
 
   const commit = async (choice) => {
     if (lockedRef.current || !active || busy || !question) return;
@@ -37,9 +52,7 @@ export function QuizScreen({ state, active, onSubmit }) {
     setBusy(true);
     try {
       await onSubmit(question.id, choice);
-      // parent updates state → new question.id → reset above runs on next render
     } catch {
-      // network hiccup — unlock so the student can try again
       lockedRef.current = false;
     } finally {
       setBusy(false);
@@ -56,25 +69,35 @@ export function QuizScreen({ state, active, onSubmit }) {
   const secLeft = Math.ceil(displayMs / 1000);
   const urgent = active && secLeft <= 5;
 
-  const handleSelect = (i) => {
+  const handleChange = (val) => {
     if (!active || lockedRef.current || busy) return;
-    setSelected(i);
-    selectedRef.current = i;
+    selectedRef.current = val;
+    setSelected(val);
   };
 
   useEffect(() => {
     if (!active || !question) return;
     const onKey = (e) => {
       if (e.key !== 'Enter') return;
-      if (selectedRef.current === null || lockedRef.current) return;
+      // For longcode, Enter inserts newline — require Ctrl/Cmd+Enter
+      if (question.type === 'longcode' && !(e.ctrlKey || e.metaKey)) return;
+      if (!canLock || lockedRef.current) return;
       e.preventDefault();
       commit(selectedRef.current);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, qid, busy]);
+  }, [active, qid, busy, canLock]);
 
   if (!question) return null;
+
+  const cardProps = {
+    question,
+    index: questionIndex,
+    total: questionTotal,
+    onLock: () => commit(selectedRef.current),
+    busy,
+  };
 
   return (
     <>
@@ -115,15 +138,30 @@ export function QuizScreen({ state, active, onSubmit }) {
       </aside>
 
       <main className="quiz-main">
-        <McqCard
-          key={question.id}
-          question={question}
-          selected={selected}
-          onSelect={handleSelect}
-          onLock={() => commit(selectedRef.current)}
-          index={questionIndex}
-          total={questionTotal}
-        />
+        {question.type === 'mcq' && (
+          <McqCard
+            key={question.id}
+            {...cardProps}
+            selected={selected}
+            onSelect={handleChange}
+          />
+        )}
+        {question.type === 'shortcode' && (
+          <ShortCodeCard
+            key={question.id}
+            {...cardProps}
+            value={selected}
+            onChange={handleChange}
+          />
+        )}
+        {question.type === 'longcode' && (
+          <LongCodeCard
+            key={question.id}
+            {...cardProps}
+            value={selected}
+            onChange={handleChange}
+          />
+        )}
       </main>
     </>
   );

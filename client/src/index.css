@@ -683,3 +683,92 @@ body.calib .bulb .flash { opacity: .9; }
   color: #ff9b8a;
   margin-top: 12px;
 }
+
+/* ================= CODE CARDS (L2 / L3) ================= */
+.q-sub {
+  font-family: var(--font-ui, Inter, system-ui, sans-serif);
+  font-size: 13px;
+  color: var(--muted);
+  margin: -8px 0 14px;
+}
+
+.code-lines {
+  margin: 0 0 18px;
+  padding: 14px 0;
+  background: rgba(5, 4, 5, .84);
+  border: 1px solid rgba(255, 225, 200, .1);
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  color: #e9e2d2;
+  overflow-x: auto;
+}
+.code-line {
+  display: flex;
+  gap: 12px;
+  padding: 0 16px;
+  white-space: pre;
+}
+.code-line.error {
+  background: rgba(255, 90, 74, .14);
+  border-left: 2px solid var(--red);
+  padding-left: 14px;
+}
+.code-ln {
+  flex-shrink: 0;
+  width: 28px;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+}
+.code-line.error .code-ln { color: var(--red); }
+
+.code-field-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.code-input {
+  width: 100%;
+  padding: 12px 14px;
+  background: rgba(5, 4, 5, .84);
+  border: 1px solid rgba(255, 225, 200, .16);
+  border-radius: 10px;
+  color: #f6f0e4;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  outline: none;
+  transition: border-color .16s, box-shadow .16s;
+}
+.code-input:focus {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(255, 90, 74, .15);
+}
+.code-input::placeholder { color: rgba(244, 234, 216, .28); }
+
+.code-editor {
+  width: 100%;
+  min-height: 220px;
+  padding: 16px;
+  background: rgba(5, 4, 5, .84);
+  border: 1px solid rgba(255, 225, 200, .16);
+  border-radius: 10px;
+  color: #f6f0e4;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+  outline: none;
+  tab-size: 4;
+  white-space: pre;
+  transition: border-color .16s, box-shadow .16s;
+}
+.code-editor:focus {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(255, 90, 74, .15);
+}
