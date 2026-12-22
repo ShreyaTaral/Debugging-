@@ -267,53 +267,55 @@ body.calib .bulb .flash { opacity: .9; }
 
 .tt-line1 {
   font-family: 'Cinzel Decorative', Georgia, serif;
-  font-size: 112px;
+  font-size: 56px;            /* was 112 — smaller */
   font-weight: 700;
-  letter-spacing: .14em;
+  letter-spacing: .06em;      /* was .14 — narrower */
 }
 .tt-line2 {
   font-family: 'Cinzel Decorative', Georgia, serif;
-  font-size: 46px;
+  font-size: 22px;            /* was 46 — smaller */
   font-weight: 700;
-  letter-spacing: .34em;
+  letter-spacing: .18em;      /* was .34 — narrower */
 }
 
+/* Constant-speed zoom: one segment, linear — no mid pauses */
 .tt-scale {
   transform-box: view-box;
   transform-origin: 600px 400px;
-  animation: ttScale 4.5s cubic-bezier(0.22, 0.68, 0.22, 1) 2s both;
+  animation: ttScale 6.5s linear 1s both;
   will-change: transform;
 }
 @keyframes ttScale {
-  0%   { transform: scale(0.45); }
-  25%  { transform: scale(0.55); }
-  50%  { transform: scale(0.82); }
-  72%  { transform: scale(1.45); }
-  88%  { transform: scale(3.2); }
-  100% { transform: scale(7.5); }
+  from { transform: scale(0.45); }
+  to   { transform: scale(7.5); }
 }
 
-.tt-veil  { animation: ttVeilFade 4.5s linear 2s both; }
-.tt-cover { animation: ttCoverFade 4.5s linear 2s both; }
+.tt-veil  { animation: ttVeilFade 6.5s linear 1s both; }
+.tt-cover { animation: ttCoverFade 6.5s linear 1s both; }
 @keyframes ttVeilFade  { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes ttCoverFade { 0%, 50% { opacity: 1; } 78%, 100% { opacity: 0; } }
 
 .tt-visible {
   color: #efe3cc;
-  animation: ttVisible 4.5s linear 2s both, ttColor 4.5s linear 2s both;
+  animation: ttVisible 6.5s linear 1s both, ttColor 4.5s linear 1s both;
 }
 @keyframes ttVisible {
-  0% { opacity: 0; } 4% { opacity: 1; } 8% { opacity: .12; } 12% { opacity: 1; }
-  17% { opacity: .25; } 22% { opacity: 1; } 80% { opacity: 1; } 92%, 100% { opacity: 0; }
+  0%   { opacity: 0; }
+  8%   { opacity: 1; }
+  82%  { opacity: 1; }
+  94%, 100% { opacity: 0; }
 }
 @keyframes ttColor {
-  0% { color: #efe3cc; } 35% { color: #f4e6cf; } 58% { color: #ff9d6e; }
-  82% { color: #ff5a4a; } 100% { color: #ff5a4a; }
+  0%   { color: #efe3cc; }
+  35%  { color: #f4e6cf; }
+  58%  { color: #ff9d6e; }
+  82%  { color: #ff5a4a; }
+  100% { color: #ff5a4a; }
 }
 
 .tt-glow {
   opacity: 0;
-  animation: ttGlow 4.5s ease-out 2s both;
+  animation: ttGlow 6.5s ease-out 1s both;
 }
 @keyframes ttGlow {
   0% { opacity: 0; } 30% { opacity: .55; } 70% { opacity: .9; } 90%, 100% { opacity: 0; }

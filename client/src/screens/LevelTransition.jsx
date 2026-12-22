@@ -1,9 +1,16 @@
 import { useEffect, useRef } from 'react';
 
 const TIMING = {
-  blackHoldMs: 2000,
-  animMs: 4500,
-  totalMs: 6750,
+  blackHoldMs: 1000,   // black screen pause before title appears
+  animMs: 6500,        // zoom animation length (was 4500)
+  totalMs: 7750,       // blackHold + anim + 250ms buffer
+};
+
+// Shared by mask + visible text — change here only, both stay in sync.
+const LAYOUT = {
+  cx: 600,
+  line1Y: 400,
+  line2Y: 460,
 };
 
 export function LevelTransition({
@@ -43,11 +50,11 @@ export function LevelTransition({
           <rect x="0" y="0" width="1200" height="800" fill="#fff" />
           <g className="tt-scale">
             <text
-              className="tt-line1" x="600" y="360"
+              className="tt-line1" x={LAYOUT.cx} y={LAYOUT.line1Y}
               textAnchor="middle" dominantBaseline="central" fill="#000"
             >{levelLabel}</text>
             <text
-              className="tt-line2" x="600" y="460"
+              className="tt-line2" x={LAYOUT.cx} y={LAYOUT.line2Y}
               textAnchor="middle" dominantBaseline="central" fill="#000"
             >{levelName}</text>
           </g>
@@ -70,16 +77,17 @@ export function LevelTransition({
       <g className="tt-scale">
         <ellipse
           className="tt-glow"
-          cx="600" cy="410" rx="560" ry="260"
+          cx={LAYOUT.cx} cy={(LAYOUT.line1Y + LAYOUT.line2Y) / 2}
+          rx="540" ry="240"
           fill="url(#transGlowGrad)"
         />
         <g className="tt-visible">
           <text
-            className="tt-line1" x="600" y="360"
+            className="tt-line1" x={LAYOUT.cx} y={LAYOUT.line1Y}
             textAnchor="middle" dominantBaseline="central" fill="currentColor"
           >{levelLabel}</text>
           <text
-            className="tt-line2" x="600" y="460"
+            className="tt-line2" x={LAYOUT.cx} y={LAYOUT.line2Y}
             textAnchor="middle" dominantBaseline="central" fill="currentColor"
           >{levelName}</text>
         </g>
