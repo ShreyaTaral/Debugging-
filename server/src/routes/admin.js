@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { listAllParticipants, resetStore } from '../store.js';
+import { getLevelQuestions } from '../questions.js';
 import {
   scoreAnswer,
   getPendingReviewQueue,
@@ -40,6 +41,7 @@ router.get('/overview', (req, res) => {
       screen: p.screen,
       level: p.level,
       questionIndex: p.questionIndex,
+      questionTotal: getLevelQuestions(p.level).length,
       answered: p.answers.length,
       correct,
       timeouts,

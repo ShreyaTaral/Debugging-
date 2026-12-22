@@ -3,9 +3,18 @@ import { JoinScreen } from './screens/JoinScreen';
 import { LevelTransition } from './screens/LevelTransition';
 import { QuizScreen } from './screens/QuizScreen';
 import { DoneScreen } from './screens/DoneScreen';
+import { AdminConsole } from './screens/AdminConsole';
 import { apiBegin, apiState, apiSubmit, clearToken, getToken, setToken } from './api/client';
 
+const isAdminRoute =
+  typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+
 export default function App() {
+  if (isAdminRoute) return <AdminConsole />;
+  return <PlayerApp />;
+}
+
+function PlayerApp() {
   const [booting, setBooting] = useState(true);
   const [state, setState] = useState(null);
 
@@ -13,7 +22,6 @@ export default function App() {
     document.fonts?.load('700 100px "Cinzel Decorative"').catch(() => {});
   }, []);
 
-  // Boot: if a token exists in localStorage, ask the server where we are.
   useEffect(() => {
     let cancelled = false;
 
@@ -41,7 +49,6 @@ export default function App() {
     setState(result.state);
   };
 
-  // After the zoom-through finishes → start Q1's clock on the server.
   const handleTransitionDone = async () => {
     let delay = 500;
     while (true) {
@@ -66,7 +73,7 @@ export default function App() {
         clearToken();
         setState(null);
       }
-      throw err; // QuizScreen unlocks on error
+      throw err;
     }
   };
 
@@ -76,7 +83,6 @@ export default function App() {
   };
 
   if (booting) return null;
-
   if (!state) return <JoinScreen onJoin={handleJoin} />;
 
   const showQuiz = state.screen === 'ready' || state.screen === 'quiz';
