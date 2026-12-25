@@ -4,6 +4,7 @@ import { LevelTransition } from './screens/LevelTransition';
 import { QuizScreen } from './screens/QuizScreen';
 import { DoneScreen } from './screens/DoneScreen';
 import { AdminConsole } from './screens/AdminConsole';
+import { IntroSequence } from './screens/IntroSequence';
 import { apiBegin, apiState, apiSubmit, clearToken, getToken, setToken } from './api/client';
 
 const isAdminRoute =
@@ -17,7 +18,10 @@ export default function App() {
 function PlayerApp() {
   const [booting, setBooting] = useState(true);
   const [state, setState] = useState(null);
-
+  const [introSeen, setIntroSeen] = useState(() => {
+    try { return sessionStorage.getItem('hawkins_intro_seen') === '1'; }
+    catch { return false; }
+  });
   useEffect(() => {
     document.fonts?.load('700 100px "Cinzel Decorative"').catch(() => {});
   }, []);
@@ -82,8 +86,21 @@ function PlayerApp() {
     setState(null);
   };
 
-  if (booting) return null;
-  if (!state) return <JoinScreen onJoin={handleJoin} />;
+    if (booting) return null;
+
+    if (!state) {
+      if (!introSeen) {
+        return (
+          <IntroSequence
+            onDone={() => {
+              try { sessionStorage.setItem('hawkins_intro_seen', '1'); } catch {}
+              setIntroSeen(true);
+            }}
+          />
+        );
+      }
+      return <JoinScreen onJoin={handleJoin} />;
+  }
 
   const showQuiz = state.screen === 'ready' || state.screen === 'quiz';
   const showTransition = state.screen === 'ready';
