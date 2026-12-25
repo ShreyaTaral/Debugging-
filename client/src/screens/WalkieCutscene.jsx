@@ -246,7 +246,7 @@ export function WalkieCutscene({ username = 'subject', onDone }) {
       setTransmitting(true);
       await fadeTo({
         kind: 'you',
-        text: `Copy, unknown. This is ${username}. I'm at Hawkins gate. Over.`,
+        text: `Copy, unknown. This is ${username}. I'll reach the main gate soon. Over.`,
       });
       await sleep(2600);
       if (cancelled) return;
@@ -401,12 +401,12 @@ export function WalkieCutscene({ username = 'subject', onDone }) {
 
   return (
     <div className="walkie-cutscene">
-      <div className="room-backdrop" />
-
-      {/* Hawkins gate background slot — drop asset image here later */}
       <div className="hawkins-gate-bg" aria-hidden="true">
-        {/* <img src="/assets/hawkins-gate.png" alt="" /> */}
+        <img src="/assets/hawkins-gate.jpg" alt="" />
       </div>
+
+      <div className="room-backdrop" />
+      <div className="film-grain" />
 
       <div className="film-grain" />
       <div ref={sporesRef} className="spores-layer" aria-hidden="true" />

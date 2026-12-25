@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { IntroSequence } from './screens/IntroSequence';
 import { JoinScreen } from './screens/JoinScreen';
 import { WalkieCutscene } from './screens/WalkieCutscene';
+import { LabDoorQuizScreen } from './screens/LabDoorQuizScreen';
 import { LevelTransition } from './screens/LevelTransition';
 import { QuizScreen } from './screens/QuizScreen';
 import { DoneScreen } from './screens/DoneScreen';
@@ -13,6 +14,12 @@ const isAdminRoute =
 const skipIntroParam =
   typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).has('skipintro');
+
+const CHAPTER_INFO = {
+  1: { chapter: 'CHAPTER ONE', title: 'ENTER THE LAB' },
+  2: { chapter: 'CHAPTER TWO', title: 'THE DEMOGORGON' },
+  3: { chapter: 'CHAPTER THREE', title: 'CLOSE THE GATE' },
+};
 
 export default function App() {
   if (isAdminRoute) return <AdminConsole />;
@@ -72,7 +79,7 @@ function PlayerApp() {
     setState(result.state);
   };
 
-  const handleTransitionDone = async () => {
+  const handleBegin = async () => {
     let delay = 500;
     while (true) {
       try {
@@ -118,16 +125,25 @@ function PlayerApp() {
     return <JoinScreen onJoin={handleJoin} />;
   }
 
-  const showQuiz = state.screen === 'ready' || state.screen === 'quiz';
-  const showCutscene =
-    state.screen === 'ready' && state.level === 1 && readyPhase === 'cutscene';
-  const showTransition =
-    state.screen === 'ready' && (state.level !== 1 || readyPhase === 'transition');
+  const isL1Ready = state.screen === 'ready' && state.level === 1;
+  const isL1Quiz = state.screen === 'quiz' && state.level === 1;
+  const showWalkie = isL1Ready && readyPhase === 'cutscene';
+  const showL1Door = (isL1Ready && readyPhase === 'door') || isL1Quiz;
+
+  const showGenericQuiz =
+    (state.screen === 'ready' && state.level !== 1) ||
+    (state.screen === 'quiz' && state.level !== 1);
+  const showChapterTransition = state.screen === 'ready' && state.level !== 1;
   const showDone = state.screen === 'submitted';
+
+  const chapterInfo = CHAPTER_INFO[state.level] || {
+    chapter: state.levelLabel,
+    title: state.levelName,
+  };
 
   return (
     <>
-      {showQuiz && (
+      {showGenericQuiz && (
         <QuizScreen
           state={state}
           active={state.screen === 'quiz'}
@@ -135,18 +151,27 @@ function PlayerApp() {
         />
       )}
 
-      {showCutscene && (
+      {showWalkie && (
         <WalkieCutscene
           username={state.participant?.username || 'subject'}
-          onDone={() => setReadyPhase('transition')}
+          onDone={() => setReadyPhase('door')}
         />
       )}
 
-      {showTransition && (
+      {showL1Door && (
+        <LabDoorQuizScreen
+          state={state}
+          username={state.participant?.username || 'subject'}
+          onBegin={handleBegin}
+          onSubmit={handleSubmit}
+        />
+      )}
+
+      {showChapterTransition && (
         <LevelTransition
-          levelLabel={state.levelLabel}
-          levelName={state.levelName}
-          onDone={handleTransitionDone}
+          chapter={chapterInfo.chapter}
+          title={chapterInfo.title}
+          onDone={handleBegin}
         />
       )}
 
