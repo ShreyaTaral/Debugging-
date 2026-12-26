@@ -15,11 +15,12 @@ function buildFieldScript(username) {
 
 export function WalkieCutscene({
   username = 'subject',
-  variant = 'field', // 'field' | 'gate'
+  variant = 'field',
   bg = '/assets/hawkins-gate.jpg',
   introLine,
   pullPrompt = 'PULL THE ANTENNA TO LOCK SIGNAL',
   conversation,
+  endMode = 'fade', // 'fade' | 'dock'
   onDone,
 }) {
   const onDoneRef = useRef(onDone);
@@ -40,6 +41,7 @@ export function WalkieCutscene({
   const [subtitle, setSubtitle] = useState({ kind: 'status', text: '[STATIC CRACKLING...]' });
   const [subFading, setSubFading] = useState(false);
   const [exiting, setExiting] = useState(false);
+  const [docking, setDocking] = useState(false);
   const [showPull, setShowPull] = useState(false);
   const showPullRef = useRef(false);
 
@@ -51,6 +53,8 @@ export function WalkieCutscene({
   introLineRef.current = actualIntroLine;
   const conversationRef = useRef(actualConversation);
   conversationRef.current = actualConversation;
+  const endModeRef = useRef(endMode);
+  endModeRef.current = endMode;
 
   useEffect(() => {
     let cancelled = false;
@@ -72,7 +76,6 @@ export function WalkieCutscene({
         timers.add(id);
       });
 
-    // spores
     const spores = sporesRef.current;
     if (spores) {
       spores.innerHTML = '';
@@ -92,7 +95,6 @@ export function WalkieCutscene({
       }
     }
 
-    // audio (unlocks on antenna interaction)
     let audioCtx = null;
     let staticGain = null;
     let staticFilter = null;
@@ -258,10 +260,18 @@ export function WalkieCutscene({
         }
       }
       if (cancelled) return;
-      setExiting(true);
-      await sleep(950);
-      if (cancelled) return;
-      onDoneRef.current?.();
+
+      if (endModeRef.current === 'dock') {
+        setDocking(true);
+        await sleep(750);
+        if (cancelled) return;
+        onDoneRef.current?.();
+      } else {
+        setExiting(true);
+        await sleep(950);
+        if (cancelled) return;
+        onDoneRef.current?.();
+      }
     };
 
     const lockSignal = () => {
@@ -277,7 +287,6 @@ export function WalkieCutscene({
       later(() => runConversation(), 900);
     };
 
-    // antenna drag
     let dragging = false;
     let startY = 0;
     let startExt = 0;
@@ -325,7 +334,6 @@ export function WalkieCutscene({
       tip.addEventListener('pointercancel', onUp);
     }
 
-    // meters
     const animateMeters = () => {
       if (cancelled) return;
       const ext = extensionRef.current;
@@ -405,7 +413,11 @@ export function WalkieCutscene({
   }, [username, variant, bg, pullPrompt]);
 
   return (
-    <div className={`walkie-cutscene ${variant === 'gate' ? 'variant-gate' : ''}`}>
+    <div
+      className={`walkie-cutscene ${variant === 'gate' ? 'variant-gate' : ''} ${
+        docking ? 'docking' : ''
+      }`}
+    >
       <div className="hawkins-gate-bg" aria-hidden="true">
         <img src={bg} alt="" />
       </div>
@@ -512,7 +524,7 @@ export function WalkieCutscene({
         </div>
       </div>
 
-      <div className={`subtitle-band ${subFading ? 'fading' : ''}`} aria-live="polite">
+      <div className={`subtitle-band ${subFading || docking ? 'fading' : ''}`} aria-live="polite">
         <div className={`subtitle-line from-${subtitle.kind}`}>
           {subtitle.kind === 'unknown' && <span className="sub-label">[UNKNOWN]</span>}
           {subtitle.kind === 'you' && <span className="sub-label you">[{username}]</span>}
@@ -520,7 +532,7 @@ export function WalkieCutscene({
         </div>
       </div>
 
-      <div className={`cutscene-fade ${exiting ? 'go' : ''}`} aria-hidden="true" />
+      {exiting && <div className="cutscene-fade go" aria-hidden="true" />}
     </div>
   );
 }

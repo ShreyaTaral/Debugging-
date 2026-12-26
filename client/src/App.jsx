@@ -3,6 +3,9 @@ import { IntroSequence } from './screens/IntroSequence';
 import { JoinScreen } from './screens/JoinScreen';
 import { WalkieCutscene } from './screens/WalkieCutscene';
 import { LabDoorQuizScreen } from './screens/LabDoorQuizScreen';
+import { L1OutroScene } from './screens/L1OutroScene';
+import { ControlRoomScene } from './screens/ControlRoomScene';
+import { ControlRoomQuizScreen } from './screens/ControlRoomQuizScreen';
 import { LevelTransition } from './screens/LevelTransition';
 import { QuizScreen } from './screens/QuizScreen';
 import { DoneScreen } from './screens/DoneScreen';
@@ -30,7 +33,7 @@ function PlayerApp() {
   const [booting, setBooting] = useState(true);
   const [state, setState] = useState(null);
   const [introDone, setIntroDone] = useState(skipIntroParam);
-  const [readyPhase, setReadyPhase] = useState('cutscene');
+  const [readyPhase, setReadyPhase] = useState('field');
 
   useEffect(() => {
     document.fonts?.load('700 100px "Cinzel Decorative"').catch(() => {});
@@ -68,9 +71,11 @@ function PlayerApp() {
 
   useEffect(() => {
     if (state?.screen === 'ready') {
-      setReadyPhase(state.level === 1 ? 'cutscene' : 'transition');
+      if (state.level === 1) setReadyPhase('field');
+      else if (state.level === 2) setReadyPhase('l1Outro');
+      else setReadyPhase('transition');
     } else if (state?.screen === 'quiz') {
-      setReadyPhase('cutscene');
+      setReadyPhase('field');
     }
   }, [state?.screen, state?.level]);
 
@@ -127,41 +132,42 @@ function PlayerApp() {
 
   const username = state.participant?.username || 'subject';
 
+  // Level 1 ready phases
   const isL1Ready = state.screen === 'ready' && state.level === 1;
   const isL1Quiz = state.screen === 'quiz' && state.level === 1;
 
-  const showFieldCutscene = isL1Ready && readyPhase === 'cutscene';
-  const showL1Transition = isL1Ready && readyPhase === 'transition';
+  const showFieldCutscene = isL1Ready && readyPhase === 'field';
+  const showL1Transition = isL1Ready && readyPhase === 'transition1';
   const showL1GateIntro = isL1Ready && readyPhase === 'gateIntro';
 
-  const showGenericQuiz =
-    (state.screen === 'ready' && state.level !== 1) ||
-    (state.screen === 'quiz' && state.level !== 1);
-  const showChapterTransition = state.screen === 'ready' && state.level !== 1;
+  // Level 2 ready phases (post-L1 outro -> control room -> chapter 2 transition)
+  const isL2Ready = state.screen === 'ready' && state.level === 2;
+  const isL2Quiz = state.screen === 'quiz' && state.level === 2;
+
+  const showL1Outro = isL2Ready && readyPhase === 'l1Outro';
+  const showControlRoom = isL2Ready && readyPhase === 'controlRoom';
+  const showL2Transition = isL2Ready && readyPhase === 'transition2';
+
+  // Level 3
+  const isL3Ready = state.screen === 'ready' && state.level === 3;
+  const isL3Quiz = state.screen === 'quiz' && state.level === 3;
+  const showL3Transition = isL3Ready;
   const showDone = state.screen === 'submitted';
 
-  const chapterInfo = CHAPTER_INFO[state.level] || {
-    chapter: state.levelLabel,
-    title: state.levelName,
-  };
+  const chapterInfo2 = CHAPTER_INFO[2];
+  const chapterInfo3 = CHAPTER_INFO[3];
 
   return (
     <>
-      {showGenericQuiz && (
-        <QuizScreen
-          state={state}
-          active={state.screen === 'quiz'}
-          onSubmit={handleSubmit}
-        />
-      )}
-
+      {/* ---------- LEVEL 1 ---------- */}
       {showFieldCutscene && (
         <WalkieCutscene
           key="field"
           username={username}
           variant="field"
           bg="/assets/hawkins-gate.jpg"
-          onDone={() => setReadyPhase('transition')}
+          endMode="fade"
+          onDone={() => setReadyPhase('transition1')}
         />
       )}
 
@@ -175,8 +181,8 @@ function PlayerApp() {
             <div className="door-grain" />
           </div>
           <LevelTransition
-            chapter={chapterInfo.chapter}
-            title={chapterInfo.title}
+            chapter={CHAPTER_INFO[1].chapter}
+            title={CHAPTER_INFO[1].title}
             onDone={() => setReadyPhase('gateIntro')}
           />
         </>
@@ -188,6 +194,7 @@ function PlayerApp() {
           username={username}
           variant="gate"
           bg="/assets/lab-door.jpg"
+          endMode="dock"
           introLine={`${username}, do you copy? You've reached the main gate. Over.`}
           pullPrompt="PULL THE ANTENNA TO LOCK SIGNAL"
           conversation={[
@@ -199,16 +206,66 @@ function PlayerApp() {
         />
       )}
 
-      {isL1Quiz && (
-        <LabDoorQuizScreen state={state} onSubmit={handleSubmit} />
+      {isL1Quiz && <LabDoorQuizScreen state={state} onSubmit={handleSubmit} />}
+
+      {/* ---------- LEVEL 2 ENTRY SEQUENCE ---------- */}
+      {showL1Outro && (
+        <L1OutroScene
+          username={username}
+          onDone={() => setReadyPhase('controlRoom')}
+        />
       )}
 
-      {showChapterTransition && (
-        <LevelTransition
-          chapter={chapterInfo.chapter}
-          title={chapterInfo.title}
-          onDone={handleBegin}
+      {showControlRoom && (
+        <ControlRoomScene
+          username={username}
+          onDone={() => setReadyPhase('transition2')}
         />
+      )}
+
+      {showL2Transition && (
+        <>
+          <div className="control-room-scene underlay" aria-hidden="true">
+            <div className="cr-bg">
+              <img src="/assets/control-room-2.jpg" alt="" />
+            </div>
+            <div className="cr-vignette" />
+            <div className="cr-grain" />
+          </div>
+          <LevelTransition
+            chapter={chapterInfo2.chapter}
+            title={chapterInfo2.title}
+            onDone={handleBegin}
+          />
+        </>
+      )}
+
+      {isL2Quiz && (
+        <ControlRoomQuizScreen state={state} onSubmit={handleSubmit} />
+      )}
+
+      {/* ---------- LEVEL 3 (existing generic) ---------- */}
+      {isL3Quiz && (
+        <QuizScreen
+          state={state}
+          active={state.screen === 'quiz'}
+          onSubmit={handleSubmit}
+        />
+      )}
+
+      {showL3Transition && (
+        <>
+          <QuizScreen
+            state={state}
+            active={false}
+            onSubmit={handleSubmit}
+          />
+          <LevelTransition
+            chapter={chapterInfo3.chapter}
+            title={chapterInfo3.title}
+            onDone={handleBegin}
+          />
+        </>
       )}
 
       {showDone && (
