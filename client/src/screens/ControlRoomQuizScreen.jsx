@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuestionTimer } from '../hooks/useQuestionTimer';
 import { DockedWalkie } from '../components/DockedWalkie';
+import { SporeOverlay } from '../components/SporeOverlay';
 
 export function ControlRoomQuizScreen({ state, onSubmit }) {
   const {
@@ -33,7 +34,6 @@ export function ControlRoomQuizScreen({ state, onSubmit }) {
     if (busy) setBusy(false);
   }
 
-  // 4.5s delayed emergency flicker when L2 quiz starts
   useEffect(() => {
     if (!isQuiz) return;
     const t = setTimeout(() => setAlertFlicker(true), 4500);
@@ -104,17 +104,19 @@ export function ControlRoomQuizScreen({ state, onSubmit }) {
       </div>
       <div className="cr-vignette" aria-hidden="true" />
       <div className="cr-grain" aria-hidden="true" />
+      <SporeOverlay />
       {alertFlicker && <div className="cr-emergency-flicker" aria-hidden="true" />}
 
       <DockedWalkie />
 
       <section className="crt-monitor" aria-label="Control console CRT">
-        <div className="crt-bezel" key={question.id}>
-          <div className="crt-screen">
+        {/* bezel stays static — only the screen inside re-mounts/animates per question */}
+        <div className="crt-bezel">
+          <div className="crt-screen" key={question.id}>
             <header className="crt-header">
               <span>HAWKINS LAB // CONTROL CONSOLE</span>
               <span className={`crt-status ${urgent ? 'crit' : ''}`}>
-                {urgent ? '!! BREACH CRITICAL !!' : 'DOOR OVERRIDE // DEMOGORGON'}
+                {urgent ? '!! BREACH CRITICAL !!' : 'DOOR LOCKDOWN // DEMOGORGON'}
               </span>
             </header>
 
@@ -224,6 +226,7 @@ export function ControlRoomQuizScreen({ state, onSubmit }) {
               </button>
             </div>
           </div>
+
           <div className="crt-vents" aria-hidden="true">
             <span />
             <span />
