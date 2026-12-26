@@ -1,6 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function WalkieCutscene({ username = 'subject', onDone }) {
+function buildFieldScript(username) {
+  return {
+    introLine: `${username}... do you copy? Code Red. I repeat — Code Red. Over.`,
+    conversation: [
+      { kind: 'unknown', text: 'The Demodogs are here. We need to close the gate. Over.', ms: 2400 },
+      { kind: 'unknown', text: "They're inside the lab. Multiple signatures. Over.", ms: 2200 },
+      { kind: 'you', text: `Copy, unknown. This is ${username}. I'll reach the main gate soon. Over.`, ms: 2600 },
+      { kind: 'unknown', text: 'Be prepared. Over and out.', ms: 1700 },
+      { kind: 'unknown', text: 'Gate controls are locked. Solve the lab sequence to open the Hawkins gate. Over.', ms: 2600 },
+    ],
+  };
+}
+
+export function WalkieCutscene({
+  username = 'subject',
+  variant = 'field', // 'field' | 'gate'
+  bg = '/assets/hawkins-gate.jpg',
+  introLine,
+  pullPrompt = 'PULL THE ANTENNA TO LOCK SIGNAL',
+  conversation,
+  onDone,
+}) {
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
 
@@ -16,13 +37,20 @@ export function WalkieCutscene({ username = 'subject', onDone }) {
   const pttRef = useRef(null);
   const sporesRef = useRef(null);
 
-  const [subtitle, setSubtitle] = useState({
-    kind: 'status',
-    text: '[STATIC CRACKLING...]',
-  });
+  const [subtitle, setSubtitle] = useState({ kind: 'status', text: '[STATIC CRACKLING...]' });
   const [subFading, setSubFading] = useState(false);
   const [exiting, setExiting] = useState(false);
   const [showPull, setShowPull] = useState(false);
+  const showPullRef = useRef(false);
+
+  const script = buildFieldScript(username);
+  const actualIntroLine = introLine ?? script.introLine;
+  const actualConversation = conversation ?? script.conversation;
+
+  const introLineRef = useRef(actualIntroLine);
+  introLineRef.current = actualIntroLine;
+  const conversationRef = useRef(actualConversation);
+  conversationRef.current = actualConversation;
 
   useEffect(() => {
     let cancelled = false;
@@ -64,7 +92,7 @@ export function WalkieCutscene({ username = 'subject', onDone }) {
       }
     }
 
-    // audio (unlocks on first antenna interaction)
+    // audio (unlocks on antenna interaction)
     let audioCtx = null;
     let staticGain = null;
     let staticFilter = null;
@@ -161,7 +189,6 @@ export function WalkieCutscene({ username = 'subject', onDone }) {
       later(() => r.classList.remove('shaking'), 320);
     };
 
-    // fade current subtitle out, swap in new one, fade back in
     const fadeTo = async (next) => {
       if (cancelled) return;
       setSubFading(true);
@@ -203,8 +230,9 @@ export function WalkieCutscene({ username = 'subject', onDone }) {
       if (extReadoutRef.current) {
         extReadoutRef.current.textContent = `EXT ${Math.round(ext * 100)}%`;
       }
-      if (pullCueRef.current) {
-        pullCueRef.current.style.opacity = ext > 0.15 ? '0' : '1';
+      if (ext > 0.15 && showPullRef.current) {
+        showPullRef.current = false;
+        setShowPull(false);
       }
       const tick = Math.floor(ext * 5);
       if (tick !== lastTick && tick > 0) {
@@ -215,6 +243,27 @@ export function WalkieCutscene({ username = 'subject', onDone }) {
       if (ext >= 0.99 && !isLockedRef.current) lockSignal();
     };
 
+    const runConversation = async () => {
+      if (cancelled) return;
+      const lines = conversationRef.current || [];
+      for (const line of lines) {
+        if (cancelled) return;
+        if (line.kind === 'you') setTransmitting(true);
+        await fadeTo({ kind: line.kind, text: line.text });
+        await sleep(line.ms || 2200);
+        if (line.kind === 'you') {
+          if (cancelled) return;
+          setTransmitting(false);
+          await sleep(450);
+        }
+      }
+      if (cancelled) return;
+      setExiting(true);
+      await sleep(950);
+      if (cancelled) return;
+      onDoneRef.current?.();
+    };
+
     const lockSignal = () => {
       if (isLockedRef.current) return;
       isLockedRef.current = true;
@@ -222,51 +271,10 @@ export function WalkieCutscene({ username = 'subject', onDone }) {
       playChirp();
       triggerShake();
       if (txLedRef.current) txLedRef.current.classList.add('rx-blink');
+      showPullRef.current = false;
       setShowPull(false);
       fadeTo({ kind: 'status', text: '[SIGNAL LOCKED — CH 11]' });
       later(() => runConversation(), 900);
-    };
-
-    const runConversation = async () => {
-      if (cancelled) return;
-
-      await fadeTo({
-        kind: 'unknown',
-        text: 'The Demodogs are here. We need to close the gate. Over.',
-      });
-      await sleep(2400);
-
-      await fadeTo({
-        kind: 'unknown',
-        text: "They're inside the lab. Multiple signatures. Over.",
-      });
-      await sleep(2200);
-
-      if (cancelled) return;
-      setTransmitting(true);
-      await fadeTo({
-        kind: 'you',
-        text: `Copy, unknown. This is ${username}. I'll reach the main gate soon. Over.`,
-      });
-      await sleep(2600);
-      if (cancelled) return;
-      setTransmitting(false);
-      await sleep(450);
-
-      await fadeTo({ kind: 'unknown', text: 'Be prepared. Over and out.' });
-      await sleep(1700);
-
-      await fadeTo({
-        kind: 'unknown',
-        text: 'Gate controls are locked. Solve the lab sequence to open the Hawkins gate. Over.',
-      });
-      await sleep(2600);
-
-      if (cancelled) return;
-      setExiting(true);
-      await sleep(950);
-      if (cancelled) return;
-      onDoneRef.current?.();
     };
 
     // antenna drag
@@ -317,7 +325,7 @@ export function WalkieCutscene({ username = 'subject', onDone }) {
       tip.addEventListener('pointercancel', onUp);
     }
 
-    // meters loop
+    // meters
     const animateMeters = () => {
       if (cancelled) return;
       const ext = extensionRef.current;
@@ -355,22 +363,18 @@ export function WalkieCutscene({ username = 'subject', onDone }) {
     updateAntennaVisuals(0);
     rafMeters = requestAnimationFrame(animateMeters);
 
-    // opening beat
     later(() => {
       if (cancelled) return;
-      fadeTo({
-        kind: 'unknown',
-        text: `${username}... do you copy? Code Red. I repeat — Code Red. Over.`,
-      });
+      fadeTo({ kind: 'unknown', text: introLineRef.current });
     }, 1100);
 
     later(() => {
       if (cancelled || isLockedRef.current) return;
-      fadeTo({ kind: 'status', text: 'PULL THE ANTENNA TO LOCK SIGNAL' });
+      fadeTo({ kind: 'status', text: pullPrompt });
+      showPullRef.current = true;
       setShowPull(true);
     }, 3900);
 
-    // fallbacks so nobody gets stuck
     later(() => {
       if (!isLockedRef.current) autoExtend();
     }, 16000);
@@ -397,17 +401,15 @@ export function WalkieCutscene({ username = 'subject', onDone }) {
       }
       if (spores) spores.innerHTML = '';
     };
-  }, [username]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [username, variant, bg, pullPrompt]);
 
   return (
-    <div className="walkie-cutscene">
+    <div className={`walkie-cutscene ${variant === 'gate' ? 'variant-gate' : ''}`}>
       <div className="hawkins-gate-bg" aria-hidden="true">
-        <img src="/assets/hawkins-gate.jpg" alt="" />
+        <img src={bg} alt="" />
       </div>
-
       <div className="room-backdrop" />
-      <div className="film-grain" />
-
       <div className="film-grain" />
       <div ref={sporesRef} className="spores-layer" aria-hidden="true" />
 

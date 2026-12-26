@@ -125,10 +125,14 @@ function PlayerApp() {
     return <JoinScreen onJoin={handleJoin} />;
   }
 
+  const username = state.participant?.username || 'subject';
+
   const isL1Ready = state.screen === 'ready' && state.level === 1;
   const isL1Quiz = state.screen === 'quiz' && state.level === 1;
-  const showWalkie = isL1Ready && readyPhase === 'cutscene';
-  const showL1Door = (isL1Ready && readyPhase === 'door') || isL1Quiz;
+
+  const showFieldCutscene = isL1Ready && readyPhase === 'cutscene';
+  const showL1Transition = isL1Ready && readyPhase === 'transition';
+  const showL1GateIntro = isL1Ready && readyPhase === 'gateIntro';
 
   const showGenericQuiz =
     (state.screen === 'ready' && state.level !== 1) ||
@@ -151,20 +155,52 @@ function PlayerApp() {
         />
       )}
 
-      {showWalkie && (
+      {showFieldCutscene && (
         <WalkieCutscene
-          username={state.participant?.username || 'subject'}
-          onDone={() => setReadyPhase('door')}
+          key="field"
+          username={username}
+          variant="field"
+          bg="/assets/hawkins-gate.jpg"
+          onDone={() => setReadyPhase('transition')}
         />
       )}
 
-      {showL1Door && (
-        <LabDoorQuizScreen
-          state={state}
-          username={state.participant?.username || 'subject'}
-          onBegin={handleBegin}
-          onSubmit={handleSubmit}
+      {showL1Transition && (
+        <>
+          <div className="lab-door-scene underlay" aria-hidden="true">
+            <div className="door-bg">
+              <img src="/assets/lab-door.jpg" alt="" />
+            </div>
+            <div className="door-vignette" />
+            <div className="door-grain" />
+          </div>
+          <LevelTransition
+            chapter={chapterInfo.chapter}
+            title={chapterInfo.title}
+            onDone={() => setReadyPhase('gateIntro')}
+          />
+        </>
+      )}
+
+      {showL1GateIntro && (
+        <WalkieCutscene
+          key="gate"
+          username={username}
+          variant="gate"
+          bg="/assets/lab-door.jpg"
+          introLine={`${username}, do you copy? You've reached the main gate. Over.`}
+          pullPrompt="PULL THE ANTENNA TO LOCK SIGNAL"
+          conversation={[
+            { kind: 'you', text: 'Yes, I am at the main gate.', ms: 2000 },
+            { kind: 'unknown', text: 'The blast door is sealed. Use the wall terminal to override the security lock. Over.', ms: 2800 },
+            { kind: 'unknown', text: 'Solve the lab sequence — 30 seconds per lock. Do not fail. Over and out.', ms: 2600 },
+          ]}
+          onDone={handleBegin}
         />
+      )}
+
+      {isL1Quiz && (
+        <LabDoorQuizScreen state={state} onSubmit={handleSubmit} />
       )}
 
       {showChapterTransition && (
