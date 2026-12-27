@@ -10,10 +10,11 @@ export function L2OutroScene({ username = 'subject', onDone }) {
   const [exiting, setExiting] = useState(false);
 
   const lines = [
-    { kind: 'unknown', text: `Door sealed. Good work, ${username}. Over.`, ms: 2300 },
-    { kind: 'unknown', text: 'Now move — take the left door. The gate controls are at the end of that corridor. Over.', ms: 3300 },
-    { kind: 'unknown', text: 'You have to close the gate. Go. Now. Over.', ms: 2400 },
-    { kind: 'you', text: 'Copy. Heading for the left door. Over.', ms: 2200 },
+    { kind: 'unknown', text: `Door sealed. Good work, ${username}. Over.`, ms: 2100 },
+    { kind: 'unknown', text: 'Now move — take the left door. It leads to the gate chamber. Over.', ms: 2700 },
+    { kind: 'unknown', text: 'The gate is tearing open. You need to run the shutdown program on the console there. Over.', ms: 3200 },
+    { kind: 'unknown', text: 'Hard code. Two sequences. Ten minutes each. Over.', ms: 2300 },
+    { kind: 'you', text: 'Copy. Heading for the gate chamber. Over.', ms: 2000 },
   ];
 
   useEffect(() => {

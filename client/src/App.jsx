@@ -7,8 +7,10 @@ import { L1OutroScene } from './screens/L1OutroScene';
 import { ControlRoomScene } from './screens/ControlRoomScene';
 import { ControlRoomQuizScreen } from './screens/ControlRoomQuizScreen';
 import { L2OutroScene } from './screens/L2OutroScene';
+import { GateRoomScene } from './screens/GateRoomScene';
+import { GateQuizScreen } from './screens/GateQuizScreen';
+import { GateClosedScene } from './screens/GateClosedScene';
 import { LevelTransition } from './screens/LevelTransition';
-import { QuizScreen } from './screens/QuizScreen';
 import { DoneScreen } from './screens/DoneScreen';
 import { AdminConsole } from './screens/AdminConsole';
 import { apiBegin, apiState, apiSubmit, clearToken, getToken, setToken } from './api/client';
@@ -22,7 +24,7 @@ const skipIntroParam =
 const CHAPTER_INFO = {
   1: { chapter: 'CHAPTER ONE', title: 'ENTER THE LAB' },
   2: { chapter: 'CHAPTER TWO', title: 'THE CONTROL ROOM' },
-  3: { chapter: 'CHAPTER THREE', title: 'CLOSE THE GATE' },
+  3: { chapter: 'CHAPTER THREE', title: 'THE GATE' },
 };
 
 export default function App() {
@@ -35,6 +37,13 @@ function PlayerApp() {
   const [state, setState] = useState(null);
   const [introDone, setIntroDone] = useState(skipIntroParam);
   const [readyPhase, setReadyPhase] = useState('field');
+  const [closedSeen, setClosedSeen] = useState(() => {
+    try {
+      return sessionStorage.getItem('hawkins_gate_closed') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     document.fonts?.load('700 100px "Cinzel Decorative"').catch(() => {});
@@ -81,6 +90,10 @@ function PlayerApp() {
   }, [state?.screen, state?.level]);
 
   const handleJoin = (result) => {
+    try {
+      sessionStorage.removeItem('hawkins_gate_closed');
+    } catch {}
+    setClosedSeen(false);
     setToken(result.token);
     setState(result.state);
   };
@@ -155,8 +168,12 @@ function PlayerApp() {
 
   const showL2Outro = isL3Ready && readyPhase === 'l2Outro';
   const showL3Transition = isL3Ready && readyPhase === 'transition3';
+  const showGateRoom = isL3Ready && readyPhase === 'gateRoom';
 
-  const showDone = state.screen === 'submitted';
+  // -------- SUBMITTED --------
+  const isSubmitted = state.screen === 'submitted';
+  const showClosedScene = isSubmitted && !closedSeen;
+  const showDone = isSubmitted && closedSeen;
 
   const chapter2 = CHAPTER_INFO[2];
   const chapter3 = CHAPTER_INFO[3];
@@ -248,7 +265,7 @@ function PlayerApp() {
         <ControlRoomQuizScreen state={state} onSubmit={handleSubmit} />
       )}
 
-      {/* ---------- LEVEL 3 ---------- */}
+      {/* ---------- LEVEL 3 ENTRY ---------- */}
       {showL2Outro && (
         <L2OutroScene
           username={username}
@@ -258,24 +275,49 @@ function PlayerApp() {
 
       {showL3Transition && (
         <>
-          <QuizScreen
-            state={state}
-            active={false}
-            onSubmit={handleSubmit}
-          />
+          <div className="gate-room-scene underlay" aria-hidden="true">
+            <div className="gr-bg">
+              <img
+                src="/assets/gate-room.jpg"
+                alt=""
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/assets/control-room-2.jpg';
+                }}
+              />
+            </div>
+            <div className="gr-vignette" />
+            <div className="gr-grain" />
+          </div>
           <LevelTransition
             chapter={chapter3.chapter}
             title={chapter3.title}
-            onDone={handleBegin}
+            onDone={() => setReadyPhase('gateRoom')}
           />
         </>
       )}
 
+      {showGateRoom && (
+        <GateRoomScene
+          username={username}
+          onDone={handleBegin}
+        />
+      )}
+
       {isL3Quiz && (
-        <QuizScreen
-          state={state}
-          active={state.screen === 'quiz'}
-          onSubmit={handleSubmit}
+        <GateQuizScreen state={state} onSubmit={handleSubmit} />
+      )}
+
+      {/* ---------- POST LEVEL 3 ---------- */}
+      {showClosedScene && (
+        <GateClosedScene
+          username={username}
+          onDone={() => {
+            try {
+              sessionStorage.setItem('hawkins_gate_closed', '1');
+            } catch {}
+            setClosedSeen(true);
+          }}
         />
       )}
 

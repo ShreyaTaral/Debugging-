@@ -2929,3 +2929,363 @@ body.calib .bulb .flash { opacity: .9; }
   transition: opacity 0.9s ease;
 }
 .l2-outro-scene .cutscene-fade.go { opacity: 1; }
+
+/* ================= GATE ROOM / CLOSED GATE SCENES (L3) ================= */
+.gate-room-scene,
+.gate-closed-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  overflow: hidden;
+  background: #020304;
+  animation: crFadeIn 0.9s ease-out both;
+}
+.gate-room-scene.underlay {
+  z-index: 42;
+  animation: none;
+}
+
+.gr-bg,
+.gc-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.gr-bg img,
+.gc-bg img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.58) contrast(1.08) saturate(0.85);
+}
+
+.gr-vignette,
+.gc-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 76% 60% at 50% 46%,
+      rgba(4, 6, 10, 0.05) 0%,
+      rgba(4, 6, 10, 0.55) 58%,
+      rgba(1, 2, 3, 0.95) 100%),
+    linear-gradient(0deg, rgba(1, 2, 3, 0.85) 0%, transparent 32%);
+}
+
+.gr-grain,
+.gc-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.06;
+  mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.gr-dialogue,
+.gc-dialogue {
+  position: absolute;
+  left: clamp(180px, 22vw, 320px);
+  bottom: clamp(28px, 7vh, 70px);
+  z-index: 32;
+  max-width: min(600px, 56vw);
+  pointer-events: none;
+}
+
+.gate-closed-scene .cutscene-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 65;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+}
+.gate-closed-scene .cutscene-fade.go { opacity: 1; }
+
+/* ================= GATE QUIZ SCENE (L3) ================= */
+.gate-quiz-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  overflow: hidden;
+  background: #030608;
+}
+.gq-bg { position: absolute; inset: 0; z-index: 0; }
+.gq-bg img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.52) contrast(1.08) saturate(0.85);
+}
+.gq-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 76% 60% at 50% 46%,
+      rgba(4, 6, 10, 0.05) 0%,
+      rgba(4, 6, 10, 0.55) 58%,
+      rgba(1, 2, 3, 0.95) 100%),
+    linear-gradient(0deg, rgba(1, 2, 3, 0.85) 0%, transparent 32%);
+}
+.gq-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.06;
+  mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ================= POWERSHELL-STYLE CONSOLE WINDOW ================= */
+.ps-window {
+  position: absolute;
+  right: clamp(16px, 4vw, 72px);
+  bottom: clamp(16px, 4vh, 56px);
+  width: min(720px, 62vw);
+  max-height: 80vh;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0a1f3d;
+  border: 1px solid rgba(120, 170, 255, 0.28);
+  box-shadow:
+    0 36px 90px rgba(0, 0, 0, 0.86),
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: psWindowIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes psWindowIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.ps-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, #1b2c45, #14233a);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.55);
+  font-family: 'Segoe UI', 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  color: #d6e4ff;
+  flex-shrink: 0;
+  user-select: none;
+}
+.ps-title { letter-spacing: 0.04em; }
+.ps-controls {
+  display: flex;
+  gap: 14px;
+  font-size: 11px;
+  color: #9fb4d0;
+}
+.ps-controls i { font-style: normal; opacity: 0.8; }
+
+.ps-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 18px 12px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(70, 130, 220, 0.10), transparent 60%),
+    #0a1f3d;
+  color: #e8eef8;
+  font-family: 'Cascadia Code', 'Consolas', 'IBM Plex Mono', 'JetBrains Mono', monospace;
+  font-size: 13.5px;
+  line-height: 1.55;
+  animation: psScreenRefresh 0.3s ease-out both;
+}
+@keyframes psScreenRefresh {
+  0% { opacity: 0.45; filter: brightness(1.28); }
+  40% { opacity: 0.9; filter: brightness(1.08); }
+  60% { opacity: 0.82; filter: brightness(0.95); }
+  100% { opacity: 1; filter: brightness(1); }
+}
+
+.ps-line { white-space: pre-wrap; }
+.ps-prompt { color: #8fb8ff; font-weight: 600; }
+.ps-cmd { color: #ffe066; }
+.ps-last { margin-top: 8px; }
+.ps-cursor { color: #e8f2ff; animation: psBlink 1.05s steps(1) infinite; }
+@keyframes psBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.ps-stat-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.ps-label {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: #6f88aa;
+}
+.ps-gap { margin-left: 16px; }
+.ps-value { color: #e8f2ff; font-weight: 600; }
+.ps-clock {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.ps-clock.crit {
+  color: #ff8a7a;
+  text-shadow: 0 0 14px rgba(255, 120, 90, 0.55);
+}
+
+.ps-blocks {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+}
+.ps-block {
+  width: 14px;
+  height: 8px;
+  border-radius: 1px;
+  background: rgba(120, 160, 220, 0.16);
+  border: 1px solid rgba(120, 160, 220, 0.24);
+}
+.ps-block.done {
+  background: #3bd6c6;
+  box-shadow: 0 0 8px rgba(59, 214, 198, 0.6);
+}
+.ps-block.active {
+  background: #ffe066;
+  box-shadow: 0 0 10px rgba(255, 224, 102, 0.65);
+}
+
+.ps-sep {
+  color: #24406a;
+  white-space: nowrap;
+  overflow: hidden;
+  margin: 8px 0;
+  user-select: none;
+  font-size: 12px;
+}
+
+.ps-task { margin: 2px 0 10px; }
+.ps-tag {
+  color: #3bd6c6;
+  font-size: 12px;
+  margin-right: 8px;
+}
+.ps-prompt-text {
+  color: #f2f6ff;
+  font-size: 14px;
+}
+
+.ps-editor-label {
+  color: #4b6a92;
+  font-size: 12px;
+  margin-bottom: 6px;
+  user-select: none;
+}
+
+.ps-editor {
+  width: 100%;
+  min-height: 150px;
+  max-height: 34vh;
+  padding: 12px 14px;
+  background: #061529;
+  border: 1px solid rgba(120, 170, 255, 0.28);
+  border-radius: 6px;
+  color: #e8f2ff;
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.55;
+  resize: vertical;
+  outline: none;
+  tab-size: 4;
+  white-space: pre;
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.ps-editor:focus {
+  border-color: #5aa0ff;
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(90, 160, 255, 0.18);
+}
+
+.ps-options { display: flex; flex-direction: column; gap: 8px; }
+.ps-option {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 9px 11px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(120, 170, 255, 0.24);
+  border-radius: 5px;
+  color: #e8f2ff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+}
+.ps-option.selected {
+  border-color: #ffe066;
+  background: rgba(255, 224, 102, 0.12);
+}
+
+.ps-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(120, 170, 255, 0.16);
+}
+.ps-hint {
+  color: #6f88aa;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.ps-lock-btn {
+  padding: 9px 16px;
+  background: linear-gradient(180deg, #2d6cdf, #1d4ea8);
+  border: 1px solid rgba(140, 190, 255, 0.55);
+  border-radius: 5px;
+  color: #f2f7ff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.ps-lock-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #3b7ef2, #235cb8);
+  box-shadow: 0 0 18px rgba(70, 130, 220, 0.5);
+}
+.ps-lock-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (max-width: 960px) {
+  .ps-window {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: 58vh;
+  }
+  .gr-dialogue,
+  .gc-dialogue {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    max-width: none;
+  }
+}
