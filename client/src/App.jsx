@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { IntroSequence } from './screens/IntroSequence';
 import { JoinScreen } from './screens/JoinScreen';
+import { LobbyScreen } from './screens/LobbyScreen';
 import { WalkieCutscene } from './screens/WalkieCutscene';
 import { LabDoorQuizScreen } from './screens/LabDoorQuizScreen';
 import { L1OutroScene } from './screens/L1OutroScene';
@@ -9,7 +10,7 @@ import { ControlRoomQuizScreen } from './screens/ControlRoomQuizScreen';
 import { L2OutroScene } from './screens/L2OutroScene';
 import { GateRoomScene } from './screens/GateRoomScene';
 import { GateQuizScreen } from './screens/GateQuizScreen';
-import { GateClosedScene } from './screens/GateClosedScene';
+import { EndingScene } from './screens/EndingScene';
 import { LevelTransition } from './screens/LevelTransition';
 import { DoneScreen } from './screens/DoneScreen';
 import { AdminConsole } from './screens/AdminConsole';
@@ -35,11 +36,20 @@ export default function App() {
 function PlayerApp() {
   const [booting, setBooting] = useState(true);
   const [state, setState] = useState(null);
-  const [introDone, setIntroDone] = useState(skipIntroParam);
   const [readyPhase, setReadyPhase] = useState('field');
-  const [closedSeen, setClosedSeen] = useState(() => {
+
+  const [introPlayed, setIntroPlayed] = useState(() => {
+    if (skipIntroParam) return true;
     try {
-      return sessionStorage.getItem('hawkins_gate_closed') === '1';
+      return sessionStorage.getItem('hawkins_intro_played') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const [endingSeen, setEndingSeen] = useState(() => {
+    try {
+      return sessionStorage.getItem('hawkins_ending_seen') === '1';
     } catch {
       return false;
     }
@@ -49,6 +59,7 @@ function PlayerApp() {
     document.fonts?.load('700 100px "Cinzel Decorative"').catch(() => {});
   }, []);
 
+  // Boot — resume from token if present
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -79,32 +90,40 @@ function PlayerApp() {
     };
   }, []);
 
-  useEffect(() => {
-    if (state?.screen === 'ready') {
-      if (state.level === 1) setReadyPhase('field');
-      else if (state.level === 2) setReadyPhase('l1Outro');
-      else setReadyPhase('l2Outro');
-    } else if (state?.screen === 'quiz') {
-      setReadyPhase('field');
-    }
-  }, [state?.screen, state?.level]);
+  // Handlers (declared before any early return)
 
   const handleJoin = (result) => {
     try {
-      sessionStorage.removeItem('hawkins_gate_closed');
+      sessionStorage.removeItem('hawkins_intro_played');
+      sessionStorage.removeItem('hawkins_ending_seen');
     } catch {}
-    setClosedSeen(false);
+    setIntroPlayed(skipIntroParam);
+    setEndingSeen(false);
     setToken(result.token);
     setState(result.state);
   };
 
   const handleBegin = async () => {
     let delay = 500;
-    while (true) {
+    for (let attempt = 0; attempt < 60; attempt++) {
       try {
-        const s = await apiBegin();
-        setState(s);
-        return;
+        let s = await apiBegin();
+
+        // If the server still reports 'ready' (race / event gate), poll until it flips
+        let polls = 0;
+        while (s && s.screen === 'ready' && polls < 30) {
+          await new Promise((r) => setTimeout(r, 400));
+          s = await apiState();
+          polls += 1;
+        }
+
+        setState(s ? { ...s } : null);
+        if (s && (s.screen === 'quiz' || s.screen === 'lobby' || s.screen === 'submitted')) {
+          return;
+        }
+
+        await new Promise((r) => setTimeout(r, delay));
+        delay = Math.min(delay * 1.5, 3000);
       } catch (err) {
         if (err.code === 401) {
           clearToken();
@@ -135,45 +154,116 @@ function PlayerApp() {
     setState(null);
   };
 
+  // Map server 'ready' → local phase
+  useEffect(() => {
+    if (state?.screen === 'ready') {
+      if (state.level === 1) setReadyPhase('field');
+      else if (state.level === 2) setReadyPhase('l1Outro');
+      else setReadyPhase('l2Outro');
+    } else if (state?.screen === 'quiz') {
+      setReadyPhase('field');
+    }
+  }, [state?.screen, state?.level]);
+
+  // SERVER SYNC: while in lobby or ready, poll and follow server state changes
+  // (covers any missed onDone / begin race — the server is the source of truth)
+  useEffect(() => {
+    if (!state) return;
+    if (state.screen !== 'lobby' && state.screen !== 'ready') return;
+
+    let cancelled = false;
+    const id = setInterval(async () => {
+      try {
+        const s = await apiState();
+        if (cancelled || !s) return;
+        setState((prev) => {
+          if (!prev) return s;
+          const changed =
+            s.screen !== prev.screen ||
+            s.level !== prev.level ||
+            s.questionIndex !== prev.questionIndex;
+          return changed ? { ...s } : prev;
+        });
+      } catch (err) {
+        if (!cancelled && err && err.code === 401) {
+          clearToken();
+          setState(null);
+        }
+      }
+    }, 1500);
+
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [state?.screen, state?.level, state?.questionIndex]);
+
+  // Watchdog: if gate intro finished/docked but we're still in gateIntro, nudge begin
+  useEffect(() => {
+    if (!(state?.screen === 'ready' && state.level === 1 && readyPhase === 'gateIntro')) {
+      return;
+    }
+    const t = setTimeout(() => {
+      handleBegin();
+    }, 60000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.screen, state?.level, readyPhase]);
+
   if (booting) return null;
 
   if (!state) {
-    if (!introDone) {
-      return <IntroSequence onDone={() => setIntroDone(true)} />;
-    }
     return <JoinScreen onJoin={handleJoin} />;
+  }
+
+  if (state.screen === 'lobby') {
+    return (
+      <LobbyScreen
+        participant={state.participant}
+        onState={(s) => setState(s)}
+      />
+    );
   }
 
   const username = state.participant?.username || 'subject';
 
-  // -------- LEVEL 1 --------
   const isL1Ready = state.screen === 'ready' && state.level === 1;
   const isL1Quiz = state.screen === 'quiz' && state.level === 1;
+
+  const isL2Ready = state.screen === 'ready' && state.level === 2;
+  const isL2Quiz = state.screen === 'quiz' && state.level === 2;
+
+  const isL3Ready = state.screen === 'ready' && state.level === 3;
+  const isL3Quiz = state.screen === 'quiz' && state.level === 3;
 
   const showFieldCutscene = isL1Ready && readyPhase === 'field';
   const showL1Transition = isL1Ready && readyPhase === 'transition1';
   const showL1GateIntro = isL1Ready && readyPhase === 'gateIntro';
 
-  // -------- LEVEL 2 --------
-  const isL2Ready = state.screen === 'ready' && state.level === 2;
-  const isL2Quiz = state.screen === 'quiz' && state.level === 2;
+  if (showFieldCutscene && !introPlayed) {
+    return (
+      <IntroSequence
+        onDone={() => {
+          try {
+            sessionStorage.setItem('hawkins_intro_played', '1');
+          } catch {}
+          setIntroPlayed(true);
+        }}
+      />
+    );
+  }
 
   const showL1Outro = isL2Ready && readyPhase === 'l1Outro';
   const showControlRoom = isL2Ready && readyPhase === 'controlRoom';
   const showL2Transition = isL2Ready && readyPhase === 'transition2';
 
-  // -------- LEVEL 3 --------
-  const isL3Ready = state.screen === 'ready' && state.level === 3;
-  const isL3Quiz = state.screen === 'quiz' && state.level === 3;
-
   const showL2Outro = isL3Ready && readyPhase === 'l2Outro';
   const showL3Transition = isL3Ready && readyPhase === 'transition3';
   const showGateRoom = isL3Ready && readyPhase === 'gateRoom';
 
-  // -------- SUBMITTED --------
   const isSubmitted = state.screen === 'submitted';
-  const showClosedScene = isSubmitted && !closedSeen;
-  const showDone = isSubmitted && closedSeen;
+  const showEnding = isSubmitted && !endingSeen;
+  const showDone = isSubmitted && endingSeen;
 
   const chapter2 = CHAPTER_INFO[2];
   const chapter3 = CHAPTER_INFO[3];
@@ -229,7 +319,7 @@ function PlayerApp() {
 
       {isL1Quiz && <LabDoorQuizScreen state={state} onSubmit={handleSubmit} />}
 
-      {/* ---------- LEVEL 2 ENTRY ---------- */}
+      {/* ---------- LEVEL 2 ---------- */}
       {showL1Outro && (
         <L1OutroScene
           username={username}
@@ -265,7 +355,7 @@ function PlayerApp() {
         <ControlRoomQuizScreen state={state} onSubmit={handleSubmit} />
       )}
 
-      {/* ---------- LEVEL 3 ENTRY ---------- */}
+      {/* ---------- LEVEL 3 ---------- */}
       {showL2Outro && (
         <L2OutroScene
           username={username}
@@ -308,15 +398,15 @@ function PlayerApp() {
         <GateQuizScreen state={state} onSubmit={handleSubmit} />
       )}
 
-      {/* ---------- POST LEVEL 3 ---------- */}
-      {showClosedScene && (
-        <GateClosedScene
+      {/* ---------- ENDING ---------- */}
+      {showEnding && (
+        <EndingScene
           username={username}
           onDone={() => {
             try {
-              sessionStorage.setItem('hawkins_gate_closed', '1');
+              sessionStorage.setItem('hawkins_ending_seen', '1');
             } catch {}
-            setClosedSeen(true);
+            setEndingSeen(true);
           }}
         />
       )}

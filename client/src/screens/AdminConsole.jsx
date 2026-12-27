@@ -4,6 +4,7 @@ import {
   adminDownloadExport,
   adminOverview,
   adminReset,
+  adminStart,
   clearAdminKey,
   getAdminKey,
   setAdminKey,
@@ -23,6 +24,7 @@ export function AdminConsole() {
   const [connError, setConnError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [resetBusy, setResetBusy] = useState(false);
+  const [startBusy, setStartBusy] = useState(false);
 
   const handleUnauthorized = useCallback(() => {
     clearAdminKey();
@@ -41,7 +43,6 @@ export function AdminConsole() {
     }
   }, [handleUnauthorized]);
 
-  // verify stored key on mount
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -58,7 +59,6 @@ export function AdminConsole() {
     return () => { cancelled = true; };
   }, []);
 
-  // poll overview while authenticated
   useEffect(() => {
     if (!authed) return;
     loadOverview();
@@ -84,7 +84,7 @@ export function AdminConsole() {
   };
 
   const doReset = async () => {
-    if (!window.confirm('Reset the entire event? This wipes participants, answers, scores and published results.')) return;
+    if (!window.confirm('Reset the entire event? This wipes participants, answers, scores, published results and lobby state.')) return;
     setResetBusy(true);
     try {
       await adminReset();
@@ -94,6 +94,19 @@ export function AdminConsole() {
       if (err instanceof AdminAuthError) handleUnauthorized();
     } finally {
       setResetBusy(false);
+    }
+  };
+
+  const doStart = async () => {
+    if (!window.confirm('Start the test for everyone in the lobby? Participants will begin their intro now.')) return;
+    setStartBusy(true);
+    try {
+      await adminStart();
+      await loadOverview();
+    } catch (err) {
+      if (err instanceof AdminAuthError) handleUnauthorized();
+    } finally {
+      setStartBusy(false);
     }
   };
 
@@ -150,6 +163,8 @@ export function AdminConsole() {
   }
 
   const pendingTotal = overview?.pendingReviewTotal ?? 0;
+  const lobbyCount = overview?.lobbyCount ?? 0;
+  const started = !!overview?.eventStarted;
 
   return (
     <div className="admin-shell">
@@ -161,11 +176,25 @@ export function AdminConsole() {
 
         <div className="admin-stats">
           <span>{overview?.total ?? '—'} subjects</span>
-          <span className={pendingTotal > 0 ? 'stat warn' : 'stat'}>{pendingTotal} pending reviews</span>
+          <span className={pendingTotal > 0 ? 'stat warn' : 'stat'}>
+            {pendingTotal} pending reviews
+          </span>
+          {started ? (
+            <span className="stat ok">test started</span>
+          ) : (
+            <span className="stat warn">{lobbyCount} in lobby</span>
+          )}
           {connError && <span className="stat crit">connection issue</span>}
         </div>
 
         <div className="admin-actions">
+          <button
+            className="admin-btn primary"
+            onClick={doStart}
+            disabled={startBusy || started}
+          >
+            {started ? 'Test Started' : startBusy ? 'Starting…' : 'Start Test'}
+          </button>
           <button className="admin-btn" onClick={() => exportFile('csv')}>Export CSV</button>
           <button className="admin-btn" onClick={() => exportFile('json')}>Export JSON</button>
           <button className="admin-btn danger" onClick={doReset} disabled={resetBusy}>

@@ -73,6 +73,13 @@ export function GateQuizScreen({ state, onSubmit }) {
     setValue(v);
   };
 
+  const handleReset = () => {
+    if (!isQuiz || lockedRef.current || busy || !question || question.type === 'mcq') return;
+    const original = question.buggyCode || '';
+    valueRef.current = original;
+    setValue(original);
+  };
+
   useEffect(() => {
     if (!isQuiz || !question) return;
     const onKey = (e) => {
@@ -104,7 +111,7 @@ export function GateQuizScreen({ state, onSubmit }) {
       </div>
       <div className="gq-vignette" aria-hidden="true" />
       <div className="gq-grain" aria-hidden="true" />
-      <SporeOverlay />
+      <SporeOverlay variant="heavy" />
 
       <DockedWalkie />
 
@@ -153,7 +160,19 @@ export function GateQuizScreen({ state, onSubmit }) {
             <span className="ps-prompt-text">{question.prompt}</span>
           </div>
 
-          <div className="ps-editor-label" aria-hidden="true">── code ──────────────────────────────────</div>
+          <div className="ps-editor-head">
+            <span className="ps-editor-label" aria-hidden="true">── code ──────────────────────────────────</span>
+            {!isMcq && (
+              <button
+                type="button"
+                className="ps-reset-btn"
+                onClick={handleReset}
+                title="Restore the original buggy code"
+              >
+                Reset code
+              </button>
+            )}
+          </div>
 
           {!isMcq && (
             <textarea

@@ -81,3 +81,57 @@ export function resetStore() {
 export function getParticipantById(id) {
   return participants.get(id) || null;
 }
+
+// ================= EVENT CONTROL (LOBBY) =================
+const EVENT_PATH = join(DATA_DIR, 'event.json');
+const EVENT_TMP = join(DATA_DIR, 'event.json.tmp');
+let eventControl = { started: false, startedAt: null };
+
+export function loadEventControl() {
+  if (!existsSync(EVENT_PATH)) {
+    eventControl = { started: false, startedAt: null };
+    return;
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(EVENT_PATH, 'utf-8'));
+    eventControl = {
+      started: !!parsed?.started,
+      startedAt: parsed?.startedAt ?? null,
+    };
+  } catch {
+    eventControl = { started: false, startedAt: null };
+  }
+  console.log(`[hawkins] event control loaded — started: ${!!eventControl.started}`);
+}
+
+function persistEvent() {
+  try {
+    const json = JSON.stringify(eventControl, null, 2);
+    writeFileSync(EVENT_TMP, json, 'utf-8');
+    renameSync(EVENT_TMP, EVENT_PATH);
+  } catch (err) {
+    console.error('[hawkins] failed to persist event control:', err.message);
+  }
+}
+
+export function isEventStarted() {
+  return !!eventControl.started;
+}
+
+export function getEventControl() {
+  return { ...eventControl };
+}
+
+export function setEventStarted(started) {
+  eventControl = {
+    started: !!started,
+    startedAt: started ? (eventControl.startedAt || Date.now()) : null,
+  };
+  persistEvent();
+  return { ...eventControl };
+}
+
+export function resetEventControl() {
+  eventControl = { started: false, startedAt: null };
+  persistEvent();
+}

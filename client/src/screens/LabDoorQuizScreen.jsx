@@ -164,8 +164,6 @@ export function LabDoorQuizScreen({ state, onSubmit }) {
           </div>
         </div>
       </section>
-
-      <div className="door-blackout" aria-hidden="true" />
     </div>
   );
 }

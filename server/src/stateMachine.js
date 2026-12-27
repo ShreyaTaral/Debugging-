@@ -1,9 +1,11 @@
 import { randomUUID } from 'crypto';
 import { getLevelQuestions, toPublicQuestion } from './questions.js';
+
 import {
   getParticipantByToken,
   saveParticipant,
   findParticipantByUsername,
+  isEventStarted,
 } from './store.js';
 
 const GRACE_MS = parseInt(process.env.GRACE_MS || '2000', 10);
@@ -125,11 +127,13 @@ export function beginByToken(token) {
   catchUp(record);
 
   if (record.screen === 'ready') {
+    if (!isEventStarted()) return { state: buildState(record) };
     record.screen = 'quiz';
     if (!record.beganAt) record.beganAt = Date.now();
     record.deadline = Date.now() + levelConfig(record.level).timeSec * 1000;
     saveParticipant(record);
   }
+
   return { state: buildState(record) };
 }
 
@@ -195,15 +199,19 @@ export function submitByToken(token, { questionId, value }) {
 function buildState(record) {
   const cfg = levelConfig(record.level);
   const questions = getLevelQuestions(record.level);
+  const started = isEventStarted();
+
+  let screen = record.screen;
+  if (screen === 'ready' && !started) screen = 'lobby';
 
   let question = null;
-  if (record.screen === 'ready' || record.screen === 'quiz') {
+  if (screen !== 'lobby' && (record.screen === 'ready' || record.screen === 'quiz')) {
     const q = questions[record.questionIndex];
     if (q) question = toPublicQuestion(q);
   }
 
   return {
-    screen: record.screen,
+    screen,
     level: record.level,
     levelLabel: cfg.label,
     levelName: cfg.name,

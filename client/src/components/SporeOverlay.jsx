@@ -8,14 +8,39 @@ function makeRng(seed) {
   };
 }
 
-// Calibrated from data-calib: count 79 / speed 1.3 / size 0.7 / spin 3 /
-// angle 90 / sway 70 / blur 1.9 / opacity 1.15 / tint icy.
-// Here at medium density (default 46 spores) + icy tint preserved.
-export function SporeOverlay({ count = 46, className = '' }) {
+// Medium = L2 calibrated (46 spores). Heavy = L3 calibrated:
+// data-calib: count 137, speed 1.4, size 1.05, spin 1, angle 0,
+// sway 95, blur 2.5, opacity 1.4, tint icy.
+const PRESETS = {
+  medium: {
+    count: 46,
+    speed: 1.0,
+    sizeScale: 1.0,
+    swayScale: 1.0,
+    blurScale: 1.0,
+    opScale: 1.0,
+    rotDeg: 1080,
+    seed: 1984,
+  },
+  heavy: {
+    count: 137,
+    speed: 1.4,
+    sizeScale: 1.05,
+    swayScale: 1.35,
+    blurScale: 1.3,
+    opScale: 1.15,
+    rotDeg: 360,
+    seed: 3026,
+  },
+};
+
+export function SporeOverlay({ variant = 'medium', className = '' }) {
+  const preset = PRESETS[variant] || PRESETS.medium;
+
   const spores = useMemo(() => {
-    const rand = makeRng(1984);
+    const rand = makeRng(preset.seed);
     const list = [];
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < preset.count; i++) {
       const shape = 1 + Math.floor(rand() * 4);
       const depthRoll = rand();
       const depth = depthRoll < 0.22 ? 'near' : depthRoll < 0.78 ? 'mid' : 'far';
@@ -27,18 +52,20 @@ export function SporeOverlay({ count = 46, className = '' }) {
           ? 3.1 + rand() * 2.5
           : 1.4 + rand() * 1.1;
 
-      const w = base;
-      const h = base * (0.72 + rand() * 0.28);
+      const w = base * preset.sizeScale;
+      const h = w * (0.72 + rand() * 0.28);
 
       const sy = rand() * 110 - 5;
-      const p1dy = rand() * 140 - 70;
-      const p2dy = rand() * 140 - 70;
-      const maxOp =
-        (depth === 'near' ? 0.42 : depth === 'mid' ? 0.55 : 0.34) +
-        rand() * 0.3;
+      const p1dy = (rand() * 140 - 70) * preset.swayScale;
+      const p2dy = (rand() * 140 - 70) * preset.swayScale;
+      const maxOp = Math.min(
+        0.95,
+        ((depth === 'near' ? 0.42 : depth === 'mid' ? 0.55 : 0.34) + rand() * 0.3) *
+          preset.opScale
+      );
       const baseScale = 0.9 + rand() * 0.22;
       const rotDir = rand() < 0.5 ? -1 : 1;
-      const dur = 14 + rand() * 14;
+      const dur = (14 + rand() * 14) / preset.speed;
       const delay = -(rand() * dur);
 
       list.push({
@@ -58,10 +85,13 @@ export function SporeOverlay({ count = 46, className = '' }) {
       });
     }
     return list;
-  }, [count]);
+  }, [preset]);
 
   return (
-    <div className={`spore-overlay ${className}`} aria-hidden="true">
+    <div
+      className={`spore-overlay ${variant === 'heavy' ? 'spore-heavy' : ''} ${className}`}
+      aria-hidden="true"
+    >
       {spores.map((s) => (
         <div
           key={s.id}
@@ -80,7 +110,7 @@ export function SporeOverlay({ count = 46, className = '' }) {
             '--max-op': s.maxOp.toFixed(2),
             '--base-scale': s.baseScale.toFixed(2),
             '--rot-dir': s.rotDir,
-            '--rot-deg': '1080deg',
+            '--rot-deg': `${preset.rotDeg}deg`,
             animationDuration: `${s.dur.toFixed(2)}s`,
             animationDelay: `${s.delay.toFixed(2)}s`,
           }}

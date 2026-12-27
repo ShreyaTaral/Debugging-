@@ -58,7 +58,7 @@ export function GateRoomScene({ username = 'subject', onDone }) {
       </div>
       <div className="gr-vignette" aria-hidden="true" />
       <div className="gr-grain" aria-hidden="true" />
-      <SporeOverlay />
+      <SporeOverlay varient="heavy" />
 
       <DockedWalkie speaking={activeLine ? activeLine.kind : null} />
 

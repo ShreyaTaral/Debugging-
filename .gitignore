@@ -13,3 +13,6 @@ server/data/participants.json.tmp
 
 server/data/results.json
 server/data/results.json.tmp
+
+server/data/event.json
+server/data/event.json.tmp

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import studentRoutes from './src/routes/student.js';
 import adminRoutes from './src/routes/admin.js';
-import { loadStore } from './src/store.js';
+import { loadStore, loadEventControl } from './src/store.js';
 import { loadQuestions } from './src/questions.js';
 import { loadResults } from './src/results.js';
 
@@ -20,6 +20,7 @@ const hasClientBuild = existsSync(CLIENT_INDEX);
 
 loadQuestions();
 loadStore();
+loadEventControl();
 loadResults();
 
 const app = express();

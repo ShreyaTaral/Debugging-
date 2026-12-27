@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { listAllParticipants, resetStore } from '../store.js';
+import {
+  listAllParticipants,
+  resetStore,
+  getEventControl,
+  setEventStarted,
+  resetEventControl,
+} from '../store.js';
 import { getLevelQuestions } from '../questions.js';
 import {
   scoreAnswer,
@@ -19,26 +25,37 @@ function requireAdmin(req, res, next) {
 }
 router.use(requireAdmin);
 
-// POST /api/admin/reset — wipe participants + results
+// POST /api/admin/start — releases the lobby: everyone in lobby moves to ready
+router.post('/start', (req, res) => {
+  const ctrl = setEventStarted(true);
+  res.json({ ok: true, startedAt: ctrl.startedAt });
+});
+
+// POST /api/admin/reset — wipe participants + results + lobby state
 router.post('/reset', (req, res) => {
   resetStore();
+  resetEventControl();
   clearResults();
   res.json({ ok: true });
 });
 
-// GET /api/admin/overview — live monitor
+// GET /api/admin/overview
 router.get('/overview', (req, res) => {
+  const ev = getEventControl();
+  const started = !!ev.started;
+
   const participants = listAllParticipants().map(p => {
     const correct = p.answers.filter(a => a.correct).length;
     const timeouts = p.answers.filter(a => a.timeout).length;
     const pendingReview = p.answers.filter(a => a.pendingReview).length;
     const score = p.answers.reduce((s, a) => s + (a.earned || 0), 0);
+    const displayScreen = (!started && p.screen === 'ready') ? 'lobby' : p.screen;
 
     return {
       participantId: p.participantId,
       username: p.username,
       collegeCode: p.collegeCode,
-      screen: p.screen,
+      screen: displayScreen,
       level: p.level,
       questionIndex: p.questionIndex,
       questionTotal: getLevelQuestions(p.level).length,
@@ -58,18 +75,19 @@ router.get('/overview', (req, res) => {
   res.json({
     total: participants.length,
     pendingReviewTotal: participants.reduce((s, p) => s + p.pendingReview, 0),
+    eventStarted: started,
+    eventStartedAt: ev.startedAt,
+    lobbyCount: participants.filter(p => p.screen === 'lobby').length,
     participants,
     serverTime: Date.now(),
   });
 });
 
-// GET /api/admin/review?reveal=1 — blinded pending queue
 router.get('/review', (req, res) => {
   const reveal = req.query.reveal === '1';
   res.json(getPendingReviewQueue({ reveal }));
 });
 
-// POST /api/admin/score — { participantId, questionId, earned, note? }
 router.post('/score', (req, res) => {
   const { participantId, questionId, earned, note } = req.body || {};
   const result = scoreAnswer({ participantId, questionId, earned, note });
@@ -83,7 +101,6 @@ router.post('/score', (req, res) => {
   res.json(result);
 });
 
-// POST /api/admin/publish — generate final leaderboard (superadmin action)
 router.post('/publish', (req, res) => {
   const force = !!req.body?.force;
   const pending = countPendingReviews();
@@ -102,7 +119,6 @@ router.post('/publish', (req, res) => {
   res.json(results);
 });
 
-// GET /api/admin/leaderboard — stored results; ?preview=1 computes live without saving
 router.get('/leaderboard', (req, res) => {
   if (req.query.preview === '1') {
     const stored = getResults();
@@ -117,7 +133,6 @@ router.get('/leaderboard', (req, res) => {
   res.json(stored);
 });
 
-// GET /api/admin/export?format=csv|json
 router.get('/export', (req, res) => {
   const format = (req.query.format || 'json').toLowerCase();
 
@@ -143,7 +158,6 @@ router.get('/export', (req, res) => {
     return res.send(lines.join('\n'));
   }
 
-  // json — full dump (tokens stripped)
   const participants = listAllParticipants().map(p => {
     const { token, ...rest } = p;
     return rest;

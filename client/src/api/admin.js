@@ -54,6 +54,7 @@ export const adminPublish = (force) =>
 export const adminLeaderboard = () => adminFetch('/api/admin/leaderboard');
 export const adminPreview = () => adminFetch('/api/admin/leaderboard?preview=1');
 export const adminReset = () => adminFetch('/api/admin/reset', { method: 'POST' });
+export const adminStart = () => adminFetch('/api/admin/start', { method: 'POST' });
 
 export async function adminDownloadExport(format) {
   const key = getAdminKey();

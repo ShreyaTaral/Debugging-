@@ -1689,7 +1689,8 @@ body.calib .bulb .flash { opacity: .9; }
   z-index: 65;
   background: #000;
   pointer-events: none;
-  animation: doorBlackoutOut 0.95s ease-out forwards;
+  opacity: 0;               /* safe default if animation doesn't run */
+  animation: doorBlackoutOut 0.95s ease-out both;
 }
 @keyframes doorBlackoutOut {
   from { opacity: 1; }
@@ -1813,11 +1814,31 @@ body.calib .bulb .flash { opacity: .9; }
   max-height: 88vh;
   z-index: 35;
   display: flex;
+  opacity: 1;
+  will-change: transform;
   animation: terminalIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes terminalIn {
-  from { opacity: 0; transform: translateY(-50%) translateX(18px); }
-  to   { opacity: 1; transform: translateY(-50%) translateX(0); }
+  from { transform: translateY(-50%) translateX(18px); }
+  to   { transform: translateY(-50%) translateX(0); }
+}
+
+.terminal-overlay {
+  position: absolute;
+  top: 50%;
+  right: clamp(18px, 5vw, 84px);
+  transform: translateY(-50%);
+  width: min(720px, 56vw);
+  max-height: 88vh;
+  z-index: 35;
+  display: flex;
+  opacity: 1;
+  will-change: transform;
+  animation: terminalIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes terminalIn {
+  from { transform: translateY(-50%) translateX(18px); }
+  to   { transform: translateY(-50%) translateX(0); }
 }
 
 .terminal-bezel {
@@ -1830,8 +1851,30 @@ body.calib .bulb .flash { opacity: .9; }
     0 30px 85px rgba(0, 0, 0, 0.86),
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     inset 0 -2px 6px rgba(0, 0, 0, 0.85);
+  opacity: 1;
+  will-change: transform;
   animation: terminalCardIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+@keyframes terminalCardIn {
+  from { transform: translateX(14px) scale(0.995); filter: brightness(1.12); }
+  to   { transform: translateX(0) scale(1); filter: brightness(1); }
+}
+
+.terminal-bezel {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(145deg, #2a2f35 0%, #171a1e 42%, #0c0e11 100%);
+  border: 2px solid #3f464f;
+  border-radius: 16px;
+  box-shadow:
+    0 30px 85px rgba(0, 0, 0, 0.86),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.85);
+  opacity: 1;
+  will-change: transform;
+  animation: terminalCardIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 
 
 .terminal-screen {
@@ -3288,4 +3331,414 @@ body.calib .bulb .flash { opacity: .9; }
     bottom: 16px;
     max-width: none;
   }
+}
+
+/* ================= ENDING SCENE (WAKE UP) ================= */
+.ending-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  overflow: hidden;
+  background: #020304;
+  animation: crFadeIn 0.8s ease-out both;
+}
+
+.ending-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  transition: opacity 0.9s ease, filter 1.4s ease;
+}
+.ending-bg img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.58) contrast(1.08) saturate(0.84);
+}
+
+/* Gate bg visible in phase gate */
+.ending-scene.phase-gate .bg-gate { opacity: 1; }
+.ending-scene.phase-gate .bg-desk { opacity: 0; }
+.ending-scene.phase-gate .bg-invigilator { opacity: 0; }
+
+/* Wake phase: desk image, blurred → clearing */
+.ending-scene.phase-wake .bg-gate { opacity: 0; }
+.ending-scene.phase-wake .bg-desk { opacity: 1; }
+.ending-scene.phase-wake .bg-invigilator { opacity: 0; }
+.ending-scene.phase-wake .bg-desk img {
+  filter: brightness(0.62) contrast(1.05) saturate(0.75) blur(7px);
+  animation: wakeBlurClear 4.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes wakeBlurClear {
+  0%   { filter: brightness(0.45) contrast(1.05) saturate(0.6) blur(14px); }
+  40%  { filter: brightness(0.58) contrast(1.05) saturate(0.72) blur(6px); }
+  80%  { filter: brightness(0.62) contrast(1.05) saturate(0.78) blur(2px); }
+  100% { filter: brightness(0.62) contrast(1.05) saturate(0.78) blur(0.6px); }
+}
+
+/* Invigilator phase: desk fades out, invigilator sharp */
+.ending-scene.phase-invigilator .bg-gate { opacity: 0; }
+.ending-scene.phase-invigilator .bg-desk { opacity: 0; }
+.ending-scene.phase-invigilator .bg-invigilator { opacity: 1; }
+.ending-scene.phase-invigilator .bg-invigilator img {
+  filter: brightness(0.66) contrast(1.05) saturate(0.8);
+}
+
+/* Vignette + grain common */
+.ending-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 72% 58% at 50% 48%,
+      rgba(4, 6, 10, 0.04) 0%,
+      rgba(4, 6, 10, 0.5) 58%,
+      rgba(1, 2, 3, 0.95) 100%);
+}
+.ending-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0.06;
+  mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Centered walkie during gate phase */
+.walkie-cutscene.ending-center {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  background: transparent !important;
+  pointer-events: none;
+  overflow: hidden;
+  animation: none;
+}
+.walkie-cutscene.ending-center .walkie-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1200px;
+}
+.walkie-cutscene.ending-center .walkie-rig {
+  pointer-events: none;
+  transform: translate3d(-6vw, 0, 0) scale(0.86) rotateZ(0deg);
+  filter: drop-shadow(0 38px 50px rgba(0, 0, 0, 0.92)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.7));
+}
+
+/* Eye-opening / blinking overlay */
+.eye-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  overflow: hidden;
+}
+.eyelid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 52%;
+  background: #000;
+  will-change: transform;
+}
+.eyelid-top {
+  top: 0;
+  transform-origin: top center;
+  animation: eyelidOpenTop 4.8s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
+}
+.eyelid-bottom {
+  bottom: 0;
+  transform-origin: bottom center;
+  animation: eyelidOpenBottom 4.8s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
+}
+@keyframes eyelidOpenTop {
+  0%   { transform: translateY(0); }
+  18%  { transform: translateY(0); }
+  36%  { transform: translateY(-32%); }
+  44%  { transform: translateY(-14%); }   /* half-blink */
+  50%  { transform: translateY(-40%); }
+  60%  { transform: translateY(-25%); }   /* blink */
+  68%  { transform: translateY(-48%); }
+  78%  { transform: translateY(-38%); }
+  100% { transform: translateY(-104%); }
+}
+@keyframes eyelidOpenBottom {
+  0%   { transform: translateY(0); }
+  18%  { transform: translateY(0); }
+  36%  { transform: translateY(32%); }
+  44%  { transform: translateY(14%); }
+  50%  { transform: translateY(40%); }
+  60%  { transform: translateY(25%); }
+  68%  { transform: translateY(48%); }
+  78%  { transform: translateY(38%); }
+  100% { transform: translateY(104%); }
+}
+.eye-blur-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 46% 34% at 50% 50%,
+      transparent 30%,
+      rgba(0, 0, 0, 0.55) 68%,
+      rgba(0, 0, 0, 0.95) 100%);
+  animation: eyeVignetteLift 4.8s ease-out forwards;
+}
+@keyframes eyeVignetteLift {
+  0%   { opacity: 1; }
+  50%  { opacity: 0.75; }
+  100% { opacity: 0.25; }
+}
+
+/* Bigger smooth ending subtitles */
+.ending-subtitle {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(36px, 8vh, 96px);
+  transform: translateX(-50%);
+  z-index: 50;
+  width: min(760px, 82vw);
+  text-align: center;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.ending-subtitle.fading {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-6px);
+}
+.ending-sub-line {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 20px;
+  border-left: 2px solid rgba(245, 158, 11, 0.6);
+  background: rgba(4, 6, 10, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+}
+.ending-sub-line.from-invigilator {
+  border-left-color: rgba(255, 220, 160, 0.7);
+}
+.ending-sub-line.from-you {
+  border-left-color: rgba(255, 90, 74, 0.75);
+  background: rgba(255, 90, 74, 0.10);
+}
+.ending-sub-label {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(254, 240, 138, 0.78);
+}
+.ending-sub-line.from-invigilator .ending-sub-label {
+  color: rgba(255, 224, 180, 0.85);
+}
+.ending-sub-line.from-you .ending-sub-label {
+  color: rgba(255, 217, 208, 0.85);
+}
+.ending-sub-text {
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  color: #fef08a;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+.ending-sub-line.from-invigilator .ending-sub-text {
+  color: #ffe7c2;
+}
+.ending-sub-line.from-you .ending-sub-text {
+  color: #ffd9d0;
+}
+
+.ending-scene .cutscene-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 65;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+}
+.ending-scene .cutscene-fade.go { opacity: 1; }
+
+@media (max-width: 900px) {
+  .walkie-cutscene.ending-center .walkie-rig {
+    transform: translate3d(0, 0, 0) scale(0.62) rotateZ(0deg);
+  }
+  .ending-sub-text { font-size: 14px; }
+}
+
+/* ================= LOBBY ================= */
+.lobby-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: #050505;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.lobby-name {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(244, 234, 216, 0.45);
+}
+.lobby-text {
+  font-family: var(--font-mono);
+  font-size: clamp(24px, 3vw, 36px);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f4ead8;
+  animation: lobbyPulse 2.6s ease-in-out infinite;
+}
+@keyframes lobbyPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+/* admin stat ok */
+.stat.ok { color: #8dffb8; }
+
+/* ================= L3 POWERSHELL BIGGER + RESET BTN ================= */
+.ps-window {
+  width: min(940px, 68vw);
+  max-height: 86vh;
+}
+.ps-titlebar {
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.ps-body {
+  padding: 18px 22px 16px;
+  font-size: 14.5px;
+}
+.ps-clock { font-size: 26px; }
+.ps-prompt-text { font-size: 16px; }
+.ps-editor {
+  min-height: 220px;
+  max-height: 40vh;
+  font-size: 14.5px;
+}
+.ps-editor-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.ps-editor-head .ps-editor-label { margin-bottom: 0; }
+.ps-reset-btn {
+  background: transparent;
+  border: 1px solid rgba(120, 170, 255, 0.35);
+  color: #a8c4ff;
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.ps-reset-btn:hover {
+  border-color: #5aa0ff;
+  color: #fff;
+  background: rgba(90, 160, 255, 0.12);
+}
+
+/* ================= ENDING TWEAKS (slower/bigger + circular iris) ================= */
+.ending-scene.phase-wake .bg-desk img {
+  animation-duration: 9s;
+}
+
+.eye-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  overflow: hidden;
+}
+.eye-iris {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 200vmax #000;
+  animation: eyeIrisOpen 9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: width, height;
+}
+@keyframes eyeIrisOpen {
+  0%   { width: 0vh; height: 0vh; }
+  12%  { width: 0vh; height: 0vh; }
+  26%  { width: 22vh; height: 13vh; }
+  34%  { width: 16vh; height: 7vh; }
+  42%  { width: 28vh; height: 17vh; }
+  52%  { width: 21vh; height: 11vh; }
+  60%  { width: 36vh; height: 22vh; }
+  72%  { width: 62vh; height: 40vh; }
+  86%  { width: 120vh; height: 80vh; }
+  100% { width: 260vh; height: 200vh; }
+}
+.eye-blur-vignette {
+  animation: eyeVignetteLift 9s ease-out forwards;
+}
+@keyframes eyeVignetteLift {
+  0%   { opacity: 1; }
+  55%  { opacity: 0.75; }
+  100% { opacity: 0.15; }
+}
+
+.ending-subtitle {
+  width: min(860px, 86vw);
+  bottom: clamp(40px, 9vh, 110px);
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+.ending-sub-line {
+  padding: 14px 24px;
+  gap: 6px;
+}
+.ending-sub-label {
+  font-size: 11px;
+  letter-spacing: 0.22em;
+}
+.ending-sub-text {
+  font-size: 19px;
+  letter-spacing: 0.07em;
+  line-height: 1.5;
+}
+
+/* restore PS responsiveness after override */
+@media (max-width: 960px) {
+  .ps-window {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: 58vh;
+  }
+  .ending-sub-text { font-size: 15px; }
+}
+
+/* ================= FIX: terminal must never be hidden by animation/overlay ================= */
+.terminal-overlay,
+.terminal-bezel {
+  opacity: 1 !important;
+  animation: none !important;
+}
+.door-blackout {
+  display: none !important;
 }
