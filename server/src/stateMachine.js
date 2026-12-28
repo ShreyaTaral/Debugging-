@@ -1,14 +1,21 @@
 import { randomUUID } from 'crypto';
 import { getLevelQuestions, toPublicQuestion } from './questions.js';
+import { hashPin, isPinSet, isValidPin, verifyPin } from './pin.js';
 
 import {
   getParticipantByToken,
+  getParticipantByUsername,
+  getRecoveryPinHash,
   saveParticipant,
   findParticipantByUsername,
   isEventStarted,
+  touchParticipantIfStale,
 } from './store.js';
 
 const GRACE_MS = parseInt(process.env.GRACE_MS || '2000', 10);
+// A session whose owner hasn't been seen for this long is considered dead
+// (crashed/closed) and may re-login from any device.
+const STALE_MS = 45000;
 
 const LEVELS = [
   { n: 1, label: 'LEVEL 1', name: 'HAWKINS LAB', timeSec: 30 },
@@ -24,6 +31,12 @@ function nextLevelConfig(level) {
   return LEVELS.find(l => l.n === level + 1) || null;
 }
 
+function questionsFor(record) {
+  const questions = getLevelQuestions(record.level);
+  if (!record.isDemo) return questions;
+  return questions.slice(0, record.level === 1 ? 2 : 1);
+}
+
 /**
  * Called after a question is answered (or timed out).
  * - more questions in this level → next question, new deadline
@@ -33,7 +46,7 @@ function nextLevelConfig(level) {
  */
 function advanceAfterQuestion(record, now) {
   const cfg = levelConfig(record.level);
-  const questions = getLevelQuestions(record.level);
+  const questions = questionsFor(record);
   const isLast = record.questionIndex + 1 >= questions.length;
 
   if (!isLast) {
@@ -56,9 +69,9 @@ function advanceAfterQuestion(record, now) {
   }
 }
 
-function catchUp(record) {
+async function catchUp(record) {
   if (record.screen !== 'quiz') return;
-  const questions = getLevelQuestions(record.level);
+  const questions = questionsFor(record);
   let safety = 0;
   let changed = false;
 
@@ -82,21 +95,69 @@ function catchUp(record) {
     changed = true;
   }
 
-  if (changed) saveParticipant(record);
+  // Crash-window self-heal: if the persisted index still points at a question
+  // that already has an answer (answer INSERT succeeded but the index UPDATE
+  // was lost), advance past it so the participant is never stuck.
+  safety = 0;
+  while (record.screen === 'quiz' && safety++ < 100) {
+    const currentQ = questions[record.questionIndex];
+    if (!currentQ) break;
+    if (record.answers.some(a => a.questionId === currentQ.id)) {
+      advanceAfterQuestion(record, Date.now());
+      changed = true;
+      continue;
+    }
+    break;
+  }
+
+  if (changed) await saveParticipant(record);
 }
 
-export function join({ username, collegeCode }) {
+// The DEMO- roll prefix is reserved (DB CHECK: is_demo => roll LIKE 'DEMO-%'),
+// so real participants must never use it — and demo rolls always carry it.
+const DEMO_PREFIX = /^demo-/i;
+
+export async function join({ username, collegeCode, isDemo = false, pin }) {
   if (typeof username !== 'string' || !username.trim()) return { error: 'invalid_username' };
   if (typeof collegeCode !== 'string' || !collegeCode.trim()) return { error: 'invalid_college_code' };
 
-  const u = username.trim().slice(0, 24);
+  // Optional Recovery PIN (4-8 digits) — lets the participant log back in from
+  // another device after a crash. Demo sessions don't need one.
+  let pinHash = null;
+  if (!isDemo && pin != null && String(pin).trim() !== '') {
+    if (!isValidPin(pin)) return { error: 'invalid_pin_format' };
+    pinHash = hashPin(pin);
+  }
+
+  let handle = username.trim().slice(0, 24);
   const c = collegeCode.trim().toUpperCase().slice(0, 12);
 
-  if (findParticipantByUsername(u)) return { error: 'duplicate_username' };
+  if (DEMO_PREFIX.test(handle)) {
+    // Real participants can't squat the demo namespace; demo joins drop any
+    // typed prefix so the stored roll is always DEMO-<handle>.
+    if (!isDemo) return { error: 'reserved_username' };
+    handle = handle.replace(DEMO_PREFIX, '').trim() || 'player';
+  }
+
+  let stored;
+  if (isDemo) {
+    // Free demo never collides with real rolls, and duplicate handles inside
+    // the demo namespace are auto-uniquified instead of rejected.
+    stored = null;
+    for (let i = 0; i < 6 && !stored; i++) {
+      const suffix = i === 0 ? '' : `-${Math.random().toString(36).slice(2, 5)}`;
+      const candidate = `DEMO-${handle}${suffix}`.slice(0, 24);
+      if (!(await findParticipantByUsername(candidate))) stored = candidate;
+    }
+    stored = stored || `DEMO-${Date.now().toString(36).slice(-6)}`;
+  } else {
+    stored = handle;
+    if (await findParticipantByUsername(stored)) return { error: 'duplicate_username' };
+  }
 
   const record = {
     participantId: randomUUID(),
-    username: u,
+    username: stored,
     collegeCode: c,
     token: randomUUID(),
     screen: 'ready',
@@ -108,48 +169,104 @@ export function join({ username, collegeCode }) {
     beganAt: null,
     submittedAt: null,
     disqualified: false,
+    isDemo: !!isDemo,
+    ...(pinHash ? { pinHash } : {}),
   };
 
-  saveParticipant(record);
+  await saveParticipant(record);
   return { token: record.token, state: buildState(record) };
 }
 
-export function getStateByToken(token) {
-  const record = getParticipantByToken(token);
+export async function getStateByToken(token) {
+  const record = await getParticipantByToken(token);
   if (!record) return { error: 'invalid_token' };
-  catchUp(record);
+  // Heartbeat (throttled to 15s) so the 45s staleness rule behind re-login
+  // reflects real client activity.
+  touchParticipantIfStale(record.participantId, record.lastSeenAt);
+  await catchUp(record);
   return { state: buildState(record) };
 }
 
-export function beginByToken(token) {
-  const record = getParticipantByToken(token);
+/**
+ * Re-login by IDENTITY after a crash, closed tab, or on another device.
+ *
+ * Rules (mirrors the reference app's waiting-time recovery, with crash support):
+ *   - name + college code must match the enrolled participant
+ *   - allowed when: same device (previousToken matches), admin released the
+ *     lock (Emergency Unlock), or the old session is stale (>45s silent)
+ *   - blocked only while another session is LIVE — that protects saved
+ *     answers from two devices writing at once
+ *   - a set Recovery PIN is required for any device that isn't already
+ *     holding the session
+ *
+ * All progress lives in Postgres, so re-login restores the exact screen,
+ * question index and deadline — nothing is lost.
+ */
+export async function rejoin({ username, collegeCode, pin, previousToken }) {
+  if (typeof username !== 'string' || !username.trim()) return { error: 'invalid_username' };
+  if (typeof collegeCode !== 'string' || !collegeCode.trim()) return { error: 'invalid_college_code' };
+
+  const rec = await getParticipantByUsername(username.trim());
+  if (!rec) return { error: 'unknown_participant' };
+  if (String(rec.collegeCode || '').toUpperCase() !== collegeCode.trim().toUpperCase()) {
+    return { error: 'identity_mismatch' };
+  }
+
+  const now = Date.now();
+  const sameDevice = !!previousToken && previousToken === rec.token;
+  const released = !rec.token;
+  const stale = !rec.lastSeenAt || now - rec.lastSeenAt > STALE_MS;
+
+  if (!sameDevice && !released && !stale) return { error: 'duplicate_login' };
+
+  // A set Recovery PIN still gates any device that isn't already holding the
+  // session — including after Emergency Unlock (admins clear it with clearPin).
+  if (!sameDevice) {
+    const pinHash = await getRecoveryPinHash(rec.participantId);
+    if (isPinSet(pinHash) && !verifyPin(pin, pinHash)) return { error: 'invalid_pin' };
+  }
+
+  rec.token = randomUUID();
+  await saveParticipant(rec); // rebind token + refresh last_seen_at
+  await catchUp(rec);         // record any timers that expired while away
+  return { token: rec.token, state: buildState(rec) };
+}
+
+export async function beginByToken(token) {
+  const record = await getParticipantByToken(token);
   if (!record) return { error: 'invalid_token' };
-  catchUp(record);
+  await catchUp(record);
 
   if (record.screen === 'ready') {
-    if (!isEventStarted()) return { state: buildState(record) };
+    // The free demo is always playable — only the real event waits for the
+    // admin to release the lobby.
+    if (!record.isDemo && !isEventStarted()) return { state: buildState(record) };
     record.screen = 'quiz';
     if (!record.beganAt) record.beganAt = Date.now();
     record.deadline = Date.now() + levelConfig(record.level).timeSec * 1000;
-    saveParticipant(record);
+    await saveParticipant(record);
   }
 
   return { state: buildState(record) };
 }
 
-export function submitByToken(token, { questionId, value }) {
-  const record = getParticipantByToken(token);
+export async function submitByToken(token, { questionId, value }) {
+  const record = await getParticipantByToken(token);
   if (!record) return { error: 'invalid_token' };
-  catchUp(record);
+  await catchUp(record);
 
   if (record.screen !== 'quiz') return { state: buildState(record) };
 
-  const questions = getLevelQuestions(record.level);
+  const questions = questionsFor(record);
   const currentQ = questions[record.questionIndex];
   if (!currentQ) return { state: buildState(record) };
 
   if (questionId !== currentQ.id) return { state: buildState(record) };
+
+  // Already answered (e.g. double-click or crash replay): advance, never re-score.
   if (record.answers.some(a => a.questionId === currentQ.id)) {
+    advanceAfterQuestion(record, Date.now());
+    await saveParticipant(record);
     return { state: buildState(record) };
   }
 
@@ -175,7 +292,7 @@ export function submitByToken(token, { questionId, value }) {
     correct = stored === currentQ.correctIndex;
     earned = correct ? (currentQ.points || 0) : 0;
   } else {
-    // shortcode / longcode → store verbatim for manual review
+    // shortcode / longcode → store verbatim for manual/AI review
     stored = typeof value === 'string' ? value : String(value);
     pendingReview = true;
   }
@@ -192,17 +309,18 @@ export function submitByToken(token, { questionId, value }) {
   });
 
   advanceAfterQuestion(record, now);
-  saveParticipant(record);
+  await saveParticipant(record);
   return { state: buildState(record) };
 }
 
 function buildState(record) {
   const cfg = levelConfig(record.level);
-  const questions = getLevelQuestions(record.level);
+  const questions = questionsFor(record);
   const started = isEventStarted();
 
   let screen = record.screen;
-  if (screen === 'ready' && !started) screen = 'lobby';
+  // Demo participants never sit in the event lobby — they play on demand.
+  if (screen === 'ready' && !started && !record.isDemo) screen = 'lobby';
 
   let question = null;
   if (screen !== 'lobby' && (record.screen === 'ready' || record.screen === 'quiz')) {
@@ -222,6 +340,10 @@ function buildState(record) {
     deadline: record.deadline,
     remainingMs: record.deadline ? Math.max(0, record.deadline - Date.now()) : null,
     answeredCount: record.answers.length,
-    participant: { username: record.username, collegeCode: record.collegeCode },
+    participant: {
+      username: record.username,
+      collegeCode: record.collegeCode,
+      isDemo: !!record.isDemo,
+    },
   };
 }

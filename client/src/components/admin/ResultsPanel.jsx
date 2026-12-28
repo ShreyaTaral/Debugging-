@@ -46,6 +46,7 @@ function Standings({ data, live }) {
               <th>Rank</th>
               <th>Subject</th>
               <th>Score</th>
+              <th>Efficiency</th>
               <th>Correct</th>
               <th>Timeout</th>
               <th>Pending</th>
@@ -62,6 +63,11 @@ function Standings({ data, live }) {
                   <div className="mon-college">{r.collegeCode}</div>
                 </td>
                 <td className="num">{r.score} / {r.totalPossible}</td>
+                <td>
+                  {r.efficiency
+                    ? <span className={`admin-badge ${r.efficiency === 'optimal' ? 'ok' : r.efficiency === 'inefficient' ? 'warn' : 'idle'}`}>{r.efficiency}</span>
+                    : <span className="admin-badge idle">—</span>}
+                </td>
                 <td className="num">{r.correct}</td>
                 <td className="num">{r.timeouts}</td>
                 <td className="num">

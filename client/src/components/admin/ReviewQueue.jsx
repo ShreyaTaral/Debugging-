@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AdminAuthError, adminReview, adminScore } from '../../api/admin';
+import { AdminAuthError, adminAiGrade, adminReview, adminScore } from '../../api/admin';
 
 function CodeBlock({ code, errorLine }) {
   const lines = (code || '').split('\n');
@@ -22,6 +22,9 @@ export function ReviewQueue({ onUnauthorized, onChanged, refreshKey }) {
   const [drafts, setDrafts] = useState({});
   const [savingKey, setSavingKey] = useState(null);
   const [error, setError] = useState('');
+  const [aiBusyKey, setAiBusyKey] = useState(null);
+  const [aiAllBusy, setAiAllBusy] = useState(false);
+  const [aiMsg, setAiMsg] = useState('');
 
   const load = useCallback(async (revealNow) => {
     setError('');
@@ -74,6 +77,69 @@ export function ReviewQueue({ onUnauthorized, onChanged, refreshKey }) {
     }
   };
 
+  const handleAiError = (err) => {
+    if (err instanceof AdminAuthError) {
+      onUnauthorized?.();
+      return true;
+    }
+    if (err?.error === 'ai_not_configured') {
+      setError('AI grading is not configured — set GEMINI_API_KEY in server/.env and restart.');
+      return true;
+    }
+    if (err?.error === 'answer_not_pending') {
+      return false; // already graded elsewhere — caller just refreshes
+    }
+    setError(`AI grading failed${err?.data?.message ? `: ${err.data.message}` : ' — is the server running?'}`);
+    return true;
+  };
+
+  const aiGradeOne = async (item) => {
+    const k = keyFor(item);
+    setAiBusyKey(k);
+    setAiMsg('');
+    setError('');
+    try {
+      const r = await adminAiGrade({ participantId: item.participantId, questionId: item.questionId });
+      setItems(prev => (prev || []).filter(x => keyFor(x) !== k));
+      setPendingCount(c => Math.max(0, c - 1));
+      setAiMsg(
+        `AI scored ${item.questionId}: ${r.earned}/${r.max} · efficiency ${r.efficiency} · ` +
+        `${r.remainingErrors} remaining error(s) · confidence ${r.confidence}`
+      );
+      onChanged?.();
+    } catch (err) {
+      if (!handleAiError(err) && err?.error === 'answer_not_pending') {
+        setItems(prev => (prev || []).filter(x => keyFor(x) !== k));
+        setPendingCount(c => Math.max(0, c - 1));
+        setAiMsg('That answer was already graded — queue refreshed.');
+      }
+    } finally {
+      setAiBusyKey(null);
+    }
+  };
+
+  const aiGradeAll = async () => {
+    if (aiAllBusy) return;
+    setAiAllBusy(true);
+    setAiMsg('');
+    setError('');
+    try {
+      const r = await adminAiGrade({ all: true });
+      setAiMsg(
+        r.graded > 0
+          ? `AI graded ${r.graded} answer(s)${r.failed ? ` · ${r.failed} failed` : ''} · model ${r.model}`
+          : 'Nothing pending for AI grading.'
+      );
+      if (r.failed > 0) setError(`${r.failed} answer(s) could not be graded — refresh and retry.`);
+      await load(reveal);
+      onChanged?.();
+    } catch (err) {
+      handleAiError(err);
+    } finally {
+      setAiAllBusy(false);
+    }
+  };
+
   return (
     <div className="review-wrap">
       <div className="review-toolbar">
@@ -89,11 +155,20 @@ export function ReviewQueue({ onUnauthorized, onChanged, refreshKey }) {
             />
             Reveal names
           </label>
+          <button
+            className="admin-btn primary"
+            onClick={aiGradeAll}
+            disabled={aiAllBusy || pendingCount === 0}
+            title="Grade every pending code answer with Gemini (logic, errors, efficiency)"
+          >
+            {aiAllBusy ? 'AI grading…' : 'AI Grade All'}
+          </button>
           <button className="admin-btn" onClick={() => load(reveal)}>Refresh</button>
         </div>
       </div>
 
       {error && <p className="form-error">{error}</p>}
+      {aiMsg && <p className="ai-status">{aiMsg}</p>}
 
       {items === null && <p className="admin-empty">Loading review queue…</p>}
       {items && items.length === 0 && (
@@ -165,9 +240,18 @@ export function ReviewQueue({ onUnauthorized, onChanged, refreshKey }) {
               />
 
               <button
+                className="admin-btn"
+                onClick={() => aiGradeOne(item)}
+                disabled={saving || aiBusyKey !== null}
+                title="Grade this answer with Gemini — judges logic, remaining errors and efficiency only"
+              >
+                {aiBusyKey === k ? 'AI grading…' : 'AI Grade'}
+              </button>
+
+              <button
                 className="admin-btn primary"
                 onClick={() => save(item)}
-                disabled={saving}
+                disabled={saving || aiBusyKey !== null}
               >
                 {saving ? 'Saving…' : 'Save score'}
               </button>

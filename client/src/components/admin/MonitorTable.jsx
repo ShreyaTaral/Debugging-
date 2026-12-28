@@ -11,7 +11,7 @@ function fmtDuration(ms) {
   return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
 }
 
-export function MonitorTable({ overview }) {
+export function MonitorTable({ overview, onUnlock, unlockBusy }) {
   const [now, setNow] = useState(() => Date.now());
 
   // tick every second so the quiz countdowns move between 4s overview polls
@@ -41,6 +41,7 @@ export function MonitorTable({ overview }) {
             <th>Pending</th>
             <th>Score</th>
             <th>Clock</th>
+            <th>Session</th>
           </tr>
         </thead>
         <tbody>
@@ -77,6 +78,18 @@ export function MonitorTable({ overview }) {
                   ) : p.screen === 'submitted' ? (
                     <span className="mon-time">{fmtDuration(duration)}</span>
                   ) : '—'}
+                </td>
+                <td>
+                  {onUnlock && (
+                    <button
+                      className="admin-btn"
+                      onClick={() => onUnlock(p)}
+                      disabled={unlockBusy === p.participantId}
+                      title="Release this participant's device lock so they can log back in (crashed PC, forgotten PIN)"
+                    >
+                      {unlockBusy === p.participantId ? 'Unlocking…' : 'Unlock'}
+                    </button>
+                  )}
                 </td>
               </tr>
             );

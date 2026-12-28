@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuestionTimer } from '../hooks/useQuestionTimer';
 import { DockedWalkie } from '../components/DockedWalkie';
 import { SporeOverlay } from '../components/SporeOverlay';
+import { clearDraft, readDraft, writeDraft } from '../api/drafts';
+
+const isCodeType = (q) => q?.type === 'shortcode' || q?.type === 'longcode';
 
 export function GateQuizScreen({ state, onSubmit }) {
   const {
@@ -31,11 +34,29 @@ export function GateQuizScreen({ state, onSubmit }) {
   if (qid !== lastQidRef.current) {
     lastQidRef.current = qid;
     lockedRef.current = false;
-    const initVal = initFor(question);
+    let initVal = initFor(question);
+    // Crash recovery: restore any locally drafted answer for this question.
+    if (isCodeType(question)) {
+      const saved = readDraft(qid);
+      if (saved && saved.trim() && saved !== initVal) initVal = saved;
+    }
     valueRef.current = initVal;
     setValue(initVal);
     if (busy) setBusy(false);
   }
+
+  // Debounced local draft save while typing (cleared on submit).
+  useEffect(() => {
+    if (!isQuiz || !qid || !isCodeType(question)) return;
+    const initVal = initFor(question);
+    const current = valueRef.current;
+    const t = setTimeout(() => {
+      if (current && current !== initVal) writeDraft(qid, current);
+      else clearDraft(qid);
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, qid, isQuiz]);
 
   const canLock =
     question?.type === 'mcq'
@@ -48,6 +69,7 @@ export function GateQuizScreen({ state, onSubmit }) {
     setBusy(true);
     try {
       await onSubmit(question.id, choice);
+      clearDraft(question.id); // answer is on the server — drop the local draft
     } catch {
       lockedRef.current = false;
     } finally {

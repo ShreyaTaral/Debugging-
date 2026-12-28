@@ -1,8 +1,8 @@
 import { listAllParticipants, getParticipantById, saveParticipant } from './store.js';
 import { findQuestionById, getAllQuestionsFlat } from './questions.js';
 
-export function scoreAnswer({ participantId, questionId, earned, note }) {
-  const p = getParticipantById(participantId);
+export async function scoreAnswer({ participantId, questionId, earned, note, reviewedBy = null }) {
+  const p = await getParticipantById(participantId);
   if (!p) return { error: 'participant_not_found' };
 
   const ans = p.answers.find(a => a.questionId === questionId);
@@ -21,19 +21,24 @@ export function scoreAnswer({ participantId, questionId, earned, note }) {
   ans.earned = earned;
   ans.pendingReview = false;
   ans.reviewedAt = Date.now();
+  ans.reviewedBy = reviewedBy;
   if (note) ans.reviewNote = String(note).slice(0, 200);
 
-  saveParticipant(p);
+  await saveParticipant(p);
   return { ok: true, participantId, questionId, earned, max, pendingReview: false };
 }
 
-export function getPendingReviewQueue({ reveal = false } = {}) {
-  const participants = listAllParticipants();
+export async function getPendingReviewQueue({ reveal = false } = {}) {
+  const participants = (await listAllParticipants()).filter(p => !p.isDemo);
   const items = [];
 
   participants.forEach((p, idx) => {
     p.answers.filter(a => a.pendingReview).forEach(a => {
       const q = findQuestionById(a.questionId);
+      const previousAnswer = p.answers.filter(x => x.at < a.at).sort((x, y) => y.at - x.at)[0];
+      const elapsedSeconds = previousAnswer
+        ? Math.max(0, Math.round((a.at - previousAnswer.at) / 1000))
+        : p.beganAt ? Math.max(0, Math.round((a.at - p.beganAt) / 1000)) : null;
       items.push({
         participantId: p.participantId,
         participantLabel: reveal ? p.username : `#${idx + 1}`,
@@ -49,6 +54,11 @@ export function getPendingReviewQueue({ reveal = false } = {}) {
         studentAnswer: a.value,
         pointsPossible: a.pointsPossible ?? q?.points ?? 0,
         answeredAt: a.at,
+        elapsedSeconds: (q?.level === 2 || q?.level === 3)
+          ? (q?.timeLimitSec ? Math.min(elapsedSeconds ?? q.timeLimitSec, q.timeLimitSec) : elapsedSeconds)
+          : null,
+        tabSwitchCount: p.tabSwitches || 0,
+        tabChanged: (p.tabSwitches || 0) > 0,
         timeout: a.timeout,
       });
     });
@@ -57,8 +67,9 @@ export function getPendingReviewQueue({ reveal = false } = {}) {
   return { pendingCount: items.length, items };
 }
 
-export function countPendingReviews() {
-  return listAllParticipants().reduce(
+export async function countPendingReviews() {
+  const participants = (await listAllParticipants()).filter(p => !p.isDemo);
+  return participants.reduce(
     (s, p) => s + p.answers.filter(a => a.pendingReview).length,
     0
   );
@@ -74,8 +85,25 @@ function fmtMs(ms) {
   return `${m}m ${String(sec).padStart(2, '0')}s`;
 }
 
-export function computeStandings() {
-  const participants = listAllParticipants();
+/** AI efficiency tier -> numeric rank (3 = optimal … 1 = inefficient). */
+function efficiencyTier(answer) {
+  // Authoritative source: ai_efficiency column (migration 007, written by the
+  // AI grading Edge Function). Fallback: parse the reviewer comment, which
+  // embeds "Efficiency: optimal|acceptable|inefficient".
+  const col = answer.aiEfficiency;
+  if (col === 'optimal') return 3;
+  if (col === 'acceptable') return 2;
+  if (col === 'inefficient') return 1;
+
+  const note = answer.reviewNote || '';
+  const m = note.match(/Efficiency:\s*(optimal|acceptable|inefficient)/i);
+  if (!m) return null;
+  const v = m[1].toLowerCase();
+  return v === 'optimal' ? 3 : v === 'acceptable' ? 2 : v === 'inefficient' ? 1 : null;
+}
+
+export async function computeStandings() {
+  const participants = await listAllParticipants();
   const allQ = getAllQuestionsFlat();
   const totalPossible = allQ.reduce((s, q) => s + (q.points || 0), 0);
 
@@ -85,6 +113,14 @@ export function computeStandings() {
     const pendingReview = p.answers.filter(a => a.pendingReview).length;
     const timeouts = p.answers.filter(a => a.timeout).length;
     const timeTakenMs = (p.beganAt && p.submittedAt) ? p.submittedAt - p.beganAt : null;
+
+    // Best AI efficiency tier across this participant's graded answers.
+    const tiers = p.answers.map(efficiencyTier).filter(t => t !== null);
+    const efficiencyScore = tiers.length ? Math.max(...tiers) : null;
+    const efficiencyLabel =
+      efficiencyScore === 3 ? 'optimal' :
+      efficiencyScore === 2 ? 'acceptable' :
+      efficiencyScore === 1 ? 'inefficient' : null;
 
     return {
       participantId: p.participantId,
@@ -104,26 +140,42 @@ export function computeStandings() {
       joinedAt: p.joinedAt,
       beganAt: p.beganAt,
       submittedAt: p.submittedAt,
+      isDemo: !!p.isDemo,
+      efficiency: efficiencyLabel,
+      efficiencyScore,
     };
   });
 
-  rows.sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    const at = a.timeTakenMs ?? Number.POSITIVE_INFINITY;
-    const bt = b.timeTakenMs ?? Number.POSITIVE_INFINITY;
-    if (at !== bt) return at - bt;
-    return (a.joinedAt || 0) - (b.joinedAt || 0);
-  });
+  // Real standings never mix in demo participants.
+  const real = rows.filter(r => !r.isDemo);
+  const demo = rows.filter(r => r.isDemo);
 
-  rows.forEach((r, i) => { r.rank = i + 1; });
+  const sortRows = (arr) => {
+    arr.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      // Tie-break 1: AI-judged logic efficiency (optimal > acceptable > inefficient)
+      const ea = a.efficiencyScore ?? 0;
+      const eb = b.efficiencyScore ?? 0;
+      if (eb !== ea) return eb - ea;
+      const at = a.timeTakenMs ?? Number.POSITIVE_INFINITY;
+      const bt = b.timeTakenMs ?? Number.POSITIVE_INFINITY;
+      if (at !== bt) return at - bt;
+      return (a.joinedAt || 0) - (b.joinedAt || 0);
+    });
+    arr.forEach((r, i) => { r.rank = i + 1; });
+  };
+
+  sortRows(real);
+  sortRows(demo);
 
   return {
     generatedAt: Date.now(),
     totalPossible,
-    totalParticipants: rows.length,
-    completed: rows.filter(r => r.status === 'completed').length,
-    inProgress: rows.filter(r => r.status !== 'completed').length,
-    top3: rows.slice(0, 3),
-    rows,
+    totalParticipants: real.length,
+    completed: real.filter(r => r.status === 'completed').length,
+    inProgress: real.filter(r => r.status !== 'completed').length,
+    top3: real.slice(0, 3),
+    rows: real,
+    demoRows: demo,
   };
 }

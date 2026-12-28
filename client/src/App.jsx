@@ -14,10 +14,26 @@ import { EndingScene } from './screens/EndingScene';
 import { LevelTransition } from './screens/LevelTransition';
 import { DoneScreen } from './screens/DoneScreen';
 import { AdminConsole } from './screens/AdminConsole';
-import { apiBegin, apiState, apiSubmit, clearToken, getToken, setToken } from './api/client';
+import {
+  apiBegin,
+  apiLogTabSwitch,
+  apiState,
+  apiSubmit,
+  clearToken,
+  getToken,
+  setDemoMode,
+  setToken,
+} from './api/client';
 
 const isAdminRoute =
   typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+
+// Free demo lives at /demo — its own token slot, its own server-side
+// is_demo participants, never mixed into real event data.
+const isDemoRoute =
+  typeof window !== 'undefined' && window.location.pathname.startsWith('/demo');
+if (isDemoRoute) setDemoMode(true);
+
 const skipIntroParam =
   typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).has('skipintro');
@@ -30,7 +46,16 @@ const CHAPTER_INFO = {
 
 export default function App() {
   if (isAdminRoute) return <AdminConsole />;
-  return <PlayerApp />;
+  return (
+    <>
+      {isDemoRoute && (
+        <div className="demo-ribbon" role="status">
+          FREE DEMO · not part of the live event
+        </div>
+      )}
+      <PlayerApp />
+    </>
+  );
 }
 
 function PlayerApp() {
@@ -198,6 +223,24 @@ function PlayerApp() {
     };
   }, [state?.screen, state?.level, state?.questionIndex]);
 
+  useEffect(() => {
+    if (state?.screen !== 'quiz') return;
+    let lastSent = 0;
+    const log = (eventType) => {
+      if (Date.now() - lastSent < 1500) return;
+      lastSent = Date.now();
+      apiLogTabSwitch(eventType).catch(() => {});
+    };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') log('visibility_hidden'); };
+    const onBlur = () => log('window_blur');
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [state?.screen]);
+
   // Watchdog: if gate intro finished/docked but we're still in gateIntro, nudge begin
   useEffect(() => {
     if (!(state?.screen === 'ready' && state.level === 1 && readyPhase === 'gateIntro')) {
@@ -213,7 +256,7 @@ function PlayerApp() {
   if (booting) return null;
 
   if (!state) {
-    return <JoinScreen onJoin={handleJoin} />;
+    return <JoinScreen onJoin={handleJoin} demo={isDemoRoute} />;
   }
 
   if (state.screen === 'lobby') {

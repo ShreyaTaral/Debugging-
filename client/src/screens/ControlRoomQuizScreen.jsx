@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuestionTimer } from '../hooks/useQuestionTimer';
 import { DockedWalkie } from '../components/DockedWalkie';
 import { SporeOverlay } from '../components/SporeOverlay';
+import { clearDraft, readDraft, writeDraft } from '../api/drafts';
+
+const isCodeType = (q) => q?.type === 'shortcode' || q?.type === 'longcode';
+const initFor = (q) => (q?.type === 'longcode' ? q?.buggyCode || '' : '');
 
 export function ControlRoomQuizScreen({ state, onSubmit }) {
   const {
@@ -15,9 +19,7 @@ export function ControlRoomQuizScreen({ state, onSubmit }) {
 
   const isQuiz = state.screen === 'quiz';
 
-  const [value, setValue] = useState(() =>
-    question?.type === 'longcode' ? question.buggyCode || '' : ''
-  );
+  const [value, setValue] = useState(() => initFor(question));
   const [busy, setBusy] = useState(false);
   const [alertFlicker, setAlertFlicker] = useState(false);
   const valueRef = useRef(value);
@@ -28,11 +30,29 @@ export function ControlRoomQuizScreen({ state, onSubmit }) {
   if (qid !== lastQidRef.current) {
     lastQidRef.current = qid;
     lockedRef.current = false;
-    const initVal = question?.type === 'longcode' ? question.buggyCode || '' : '';
+    let initVal = initFor(question);
+    // Crash recovery: restore any locally drafted answer for this question.
+    if (isCodeType(question)) {
+      const saved = readDraft(qid);
+      if (saved && saved.trim() && saved !== initVal) initVal = saved;
+    }
     valueRef.current = initVal;
     setValue(initVal);
     if (busy) setBusy(false);
   }
+
+  // Debounced local draft save while typing (cleared on submit).
+  useEffect(() => {
+    if (!isQuiz || !qid || !isCodeType(question)) return;
+    const initVal = initFor(question);
+    const current = valueRef.current;
+    const t = setTimeout(() => {
+      if (current && current !== initVal) writeDraft(qid, current);
+      else clearDraft(qid);
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, qid, isQuiz]);
 
   useEffect(() => {
     if (!isQuiz) return;
@@ -51,6 +71,7 @@ export function ControlRoomQuizScreen({ state, onSubmit }) {
     setBusy(true);
     try {
       await onSubmit(question.id, choice);
+      clearDraft(question.id); // answer is on the server — drop the local draft
     } catch {
       lockedRef.current = false;
     } finally {
