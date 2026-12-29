@@ -92,3 +92,6 @@ export const apiSubmit = (questionId, value) =>
 
 export const apiLogTabSwitch = (eventType) =>
   request('/api/tab-switch', { method: 'POST', body: { eventType } });
+
+export const apiSaveStoryPhase = (phase) =>
+  request('/api/story-phase', { method: 'POST', body: { phase } });

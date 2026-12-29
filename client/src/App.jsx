@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { IntroSequence } from './screens/IntroSequence';
 import { JoinScreen } from './screens/JoinScreen';
 import { LobbyScreen } from './screens/LobbyScreen';
@@ -17,6 +17,7 @@ import { AdminConsole } from './screens/AdminConsole';
 import {
   apiBegin,
   apiLogTabSwitch,
+  apiSaveStoryPhase,
   apiState,
   apiSubmit,
   clearToken,
@@ -62,6 +63,10 @@ function PlayerApp() {
   const [booting, setBooting] = useState(true);
   const [state, setState] = useState(null);
   const [readyPhase, setReadyPhase] = useState('field');
+  const storyPhaseSave = useRef(Promise.resolve());
+  const activeStoryPhase = state?.screen === 'ready'
+    ? state.storyPhase || (state.level === 2 ? 'l1Outro' : state.level === 3 ? 'l2Outro' : 'field')
+    : readyPhase;
 
   const [introPlayed, setIntroPlayed] = useState(() => {
     if (skipIntroParam) return true;
@@ -179,16 +184,11 @@ function PlayerApp() {
     setState(null);
   };
 
-  // Map server 'ready' → local phase
-  useEffect(() => {
-    if (state?.screen === 'ready') {
-      if (state.level === 1) setReadyPhase('field');
-      else if (state.level === 2) setReadyPhase('l1Outro');
-      else setReadyPhase('l2Outro');
-    } else if (state?.screen === 'quiz') {
-      setReadyPhase('field');
-    }
-  }, [state?.screen, state?.level]);
+  const advanceStoryPhase = (phase) => {
+    setReadyPhase(phase);
+    setState(current => current ? { ...current, storyPhase: phase } : current);
+    storyPhaseSave.current = storyPhaseSave.current.catch(() => {}).then(() => apiSaveStoryPhase(phase)).catch(() => {});
+  };
 
   // SERVER SYNC: while in lobby or ready, poll and follow server state changes
   // (covers any missed onDone / begin race — the server is the source of truth)
@@ -206,7 +206,8 @@ function PlayerApp() {
           const changed =
             s.screen !== prev.screen ||
             s.level !== prev.level ||
-            s.questionIndex !== prev.questionIndex;
+            s.questionIndex !== prev.questionIndex ||
+            s.storyPhase !== prev.storyPhase;
           return changed ? { ...s } : prev;
         });
       } catch (err) {
@@ -243,7 +244,7 @@ function PlayerApp() {
 
   // Watchdog: if gate intro finished/docked but we're still in gateIntro, nudge begin
   useEffect(() => {
-    if (!(state?.screen === 'ready' && state.level === 1 && readyPhase === 'gateIntro')) {
+    if (!(state?.screen === 'ready' && state.level === 1 && activeStoryPhase === 'gateIntro')) {
       return;
     }
     const t = setTimeout(() => {
@@ -251,7 +252,7 @@ function PlayerApp() {
     }, 60000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state?.screen, state?.level, readyPhase]);
+  }, [state?.screen, state?.level, activeStoryPhase]);
 
   if (booting) return null;
 
@@ -279,9 +280,9 @@ function PlayerApp() {
   const isL3Ready = state.screen === 'ready' && state.level === 3;
   const isL3Quiz = state.screen === 'quiz' && state.level === 3;
 
-  const showFieldCutscene = isL1Ready && readyPhase === 'field';
-  const showL1Transition = isL1Ready && readyPhase === 'transition1';
-  const showL1GateIntro = isL1Ready && readyPhase === 'gateIntro';
+  const showFieldCutscene = isL1Ready && activeStoryPhase === 'field';
+  const showL1Transition = isL1Ready && activeStoryPhase === 'transition1';
+  const showL1GateIntro = isL1Ready && activeStoryPhase === 'gateIntro';
 
   if (showFieldCutscene && !introPlayed) {
     return (
@@ -296,13 +297,13 @@ function PlayerApp() {
     );
   }
 
-  const showL1Outro = isL2Ready && readyPhase === 'l1Outro';
-  const showControlRoom = isL2Ready && readyPhase === 'controlRoom';
-  const showL2Transition = isL2Ready && readyPhase === 'transition2';
+  const showL1Outro = isL2Ready && activeStoryPhase === 'l1Outro';
+  const showControlRoom = isL2Ready && activeStoryPhase === 'controlRoom';
+  const showL2Transition = isL2Ready && activeStoryPhase === 'transition2';
 
-  const showL2Outro = isL3Ready && readyPhase === 'l2Outro';
-  const showL3Transition = isL3Ready && readyPhase === 'transition3';
-  const showGateRoom = isL3Ready && readyPhase === 'gateRoom';
+  const showL2Outro = isL3Ready && activeStoryPhase === 'l2Outro';
+  const showL3Transition = isL3Ready && activeStoryPhase === 'transition3';
+  const showGateRoom = isL3Ready && activeStoryPhase === 'gateRoom';
 
   const isSubmitted = state.screen === 'submitted';
   const showEnding = isSubmitted && !endingSeen;
@@ -321,7 +322,7 @@ function PlayerApp() {
           variant="field"
           bg="/assets/hawkins-gate.jpg"
           endMode="fade"
-          onDone={() => setReadyPhase('transition1')}
+          onDone={() => advanceStoryPhase('transition1')}
         />
       )}
 
@@ -337,7 +338,7 @@ function PlayerApp() {
           <LevelTransition
             chapter={CHAPTER_INFO[1].chapter}
             title={CHAPTER_INFO[1].title}
-            onDone={() => setReadyPhase('gateIntro')}
+            onDone={() => advanceStoryPhase('gateIntro')}
           />
         </>
       )}
@@ -366,14 +367,14 @@ function PlayerApp() {
       {showL1Outro && (
         <L1OutroScene
           username={username}
-          onDone={() => setReadyPhase('controlRoom')}
+          onDone={() => advanceStoryPhase('controlRoom')}
         />
       )}
 
       {showControlRoom && (
         <ControlRoomScene
           username={username}
-          onDone={() => setReadyPhase('transition2')}
+          onDone={() => advanceStoryPhase('transition2')}
         />
       )}
 
@@ -402,7 +403,7 @@ function PlayerApp() {
       {showL2Outro && (
         <L2OutroScene
           username={username}
-          onDone={() => setReadyPhase('transition3')}
+          onDone={() => advanceStoryPhase('transition3')}
         />
       )}
 
@@ -425,7 +426,7 @@ function PlayerApp() {
           <LevelTransition
             chapter={chapter3.chapter}
             title={chapter3.title}
-            onDone={() => setReadyPhase('gateRoom')}
+            onDone={() => advanceStoryPhase('gateRoom')}
           />
         </>
       )}

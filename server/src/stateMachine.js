@@ -59,6 +59,7 @@ function advanceAfterQuestion(record, now) {
   const next = nextLevelConfig(record.level);
   if (next) {
     record.level = next.n;
+    record.storyPhase = next.n === 2 ? 'l1Outro' : 'l2Outro';
     record.questionIndex = 0;
     record.screen = 'ready';
     record.deadline = null;
@@ -161,6 +162,7 @@ export async function join({ username, collegeCode, isDemo = false, pin }) {
     collegeCode: c,
     token: randomUUID(),
     screen: 'ready',
+    storyPhase: 'field',
     level: 1,
     questionIndex: 0,
     deadline: null,
@@ -345,5 +347,6 @@ function buildState(record) {
       collegeCode: record.collegeCode,
       isDemo: !!record.isDemo,
     },
+    storyPhase: record.storyPhase || (record.level === 2 ? 'l1Outro' : record.level === 3 ? 'l2Outro' : 'field'),
   };
 }

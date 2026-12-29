@@ -89,6 +89,7 @@ function rowToRecord(row, subs) {
     collegeCode: row.team_name,
     token: row.active_session_token,
     screen: row.screen,
+    storyPhase: row.story_phase || null,
     level: row.level,
     questionIndex: row.question_index,
     deadline: ms(row.deadline_at),
@@ -148,6 +149,15 @@ export async function getParticipantByToken(token) {
 
   const subs = await loadSubsForIds([data.id]);
   return rowToRecord(data, subs.get(data.id));
+}
+
+export async function setParticipantStoryPhase(token, phase) {
+  const { error } = await db
+    .from('participants')
+    .update({ story_phase: phase, last_seen_at: new Date().toISOString() })
+    .eq('app_code', APP)
+    .eq('active_session_token', token);
+  if (error) throw error;
 }
 
 export async function getParticipantById(id) {
@@ -300,6 +310,7 @@ export async function saveParticipant(record) {
       ...(record.pinHash ? { recovery_pin_hash: record.pinHash } : {}),
       is_demo: !!record.isDemo,
       screen: record.screen,
+      story_phase: record.storyPhase || 'field',
       level: record.level,
       question_index: record.questionIndex,
       deadline_at: iso(record.deadline),

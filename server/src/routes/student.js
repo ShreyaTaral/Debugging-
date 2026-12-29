@@ -6,7 +6,7 @@ import {
   beginByToken,
   submitByToken,
 } from '../stateMachine.js';
-import { getParticipantByToken } from '../store.js';
+import { getParticipantByToken, setParticipantStoryPhase } from '../store.js';
 import { db } from '../db.js';
 
 const router = Router();
@@ -117,6 +117,22 @@ router.post('/tab-switch', ah(async (req, res) => {
   const { error: updateError } = await db.from('participants').update({ tab_switches: Number(participant.tabSwitches || 0) + 1, last_seen_at: new Date().toISOString() }).eq('id', participant.participantId).eq('app_code', 'hawkins');
   if (updateError) throw updateError;
   res.json({ ok: true, counted: true });
+}));
+
+router.post('/story-phase', ah(async (req, res) => {
+  const token = getBearerToken(req);
+  if (!token) return res.status(401).json({ error: 'missing_token' });
+  const participant = await getParticipantByToken(token);
+  if (!participant) return res.status(401).json({ error: 'invalid_token' });
+  const phasesByLevel = {
+    1: ['field', 'transition1', 'gateIntro'],
+    2: ['l1Outro', 'controlRoom', 'transition2'],
+    3: ['l2Outro', 'transition3', 'gateRoom'],
+  };
+  const phase = String(req.body?.phase || '');
+  if (!phasesByLevel[participant.level]?.includes(phase)) return res.status(400).json({ error: 'invalid_story_phase' });
+  await setParticipantStoryPhase(token, phase);
+  res.json({ ok: true, storyPhase: phase });
 }));
 
 export default router;
